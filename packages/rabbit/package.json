@@ -4,6 +4,9 @@
   "description": "Event-Driven Abstractions for FoodieGo",
   "main": "src/index.js",
   "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
+  },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
     "amqplib": "^0.10.3",

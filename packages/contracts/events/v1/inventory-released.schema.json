@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://foodiego.com/schemas/v1/inventory-released.schema.json",
+  "title": "InventoryReleased",
+  "type": "object",
+  "allOf": [
+    { "$ref": "../common/event-metadata.schema.json" }
+  ],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "eventType": { "const": "InventoryReleased" },
+    "aggregateType": { "enum": ["Inventory", "Order"] },
+    "aggregateId": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "reservationId": { "type": "string" },
+        "reason": { "type": "string" },
+        "items": { "type": "array" },
+        "timestamp": { "$ref": "../common/timestamp.schema.json" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["orderId"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["eventType", "aggregateType", "aggregateId", "payload"]
+}

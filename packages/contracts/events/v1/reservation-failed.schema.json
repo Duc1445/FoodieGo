@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://foodiego.com/schemas/v1/reservation-failed.schema.json",
+  "title": "ReservationFailed",
+  "type": "object",
+  "allOf": [
+    { "$ref": "../common/event-metadata.schema.json" }
+  ],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "eventType": { "const": "ReservationFailed" },
+    "aggregateType": { "enum": ["Inventory", "Order"] },
+    "aggregateId": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "reason": { "type": "string" },
+        "reservationId": { "type": "string" },
+        "restaurantId": { "type": "string" },
+        "failedItems": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "traceId": { "type": "string" }
+      },
+      "required": ["orderId", "reason"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["eventType", "aggregateType", "aggregateId", "payload"]
+}

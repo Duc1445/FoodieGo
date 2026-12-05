@@ -14,7 +14,7 @@ class EventValidator {
       strict: true,
       allErrors: true,
       removeAdditional: false,
-      useDefaults: false
+      useDefaults: false,
     });
     addFormats(this.ajv);
 
@@ -28,10 +28,18 @@ class EventValidator {
 
     // Load common schemas
     const commonPath = path.join(__dirname, '../../events/common');
-    const uuidSchema = JSON.parse(fs.readFileSync(path.join(commonPath, 'uuid.schema.json'), 'utf8'));
-    const timestampSchema = JSON.parse(fs.readFileSync(path.join(commonPath, 'timestamp.schema.json'), 'utf8'));
-    const moneySchema = JSON.parse(fs.readFileSync(path.join(commonPath, 'money.schema.json'), 'utf8'));
-    const metadataSchema = JSON.parse(fs.readFileSync(path.join(commonPath, 'event-metadata.schema.json'), 'utf8'));
+    const uuidSchema = JSON.parse(
+      fs.readFileSync(path.join(commonPath, 'uuid.schema.json'), 'utf8'),
+    );
+    const timestampSchema = JSON.parse(
+      fs.readFileSync(path.join(commonPath, 'timestamp.schema.json'), 'utf8'),
+    );
+    const moneySchema = JSON.parse(
+      fs.readFileSync(path.join(commonPath, 'money.schema.json'), 'utf8'),
+    );
+    const metadataSchema = JSON.parse(
+      fs.readFileSync(path.join(commonPath, 'event-metadata.schema.json'), 'utf8'),
+    );
 
     this.ajv.addSchema(uuidSchema);
     this.ajv.addSchema(timestampSchema);
@@ -40,13 +48,13 @@ class EventValidator {
 
     // Load v1 schemas
     const v1Path = path.join(__dirname, '../../events/v1');
-    const files = fs.readdirSync(v1Path).filter(f => f.endsWith('.schema.json'));
+    const files = fs.readdirSync(v1Path).filter((f) => f.endsWith('.schema.json'));
 
     for (const file of files) {
       const schema = JSON.parse(fs.readFileSync(path.join(v1Path, file), 'utf8'));
       const eventType = schema.properties.eventType.const; // e.g. "OrderPendingReservation"
       const version = schema.properties.schemaVersion.const; // e.g. "v1"
-      
+
       const validateFn = this.ajv.compile(schema);
       this.validators.set(`${eventType}:${version}`, validateFn);
     }
@@ -54,9 +62,21 @@ class EventValidator {
     this.initialized = true;
   }
 
+  hasSchema(eventType, schemaVersion = 'v1') {
+    return this.validators.has(`${eventType}:${schemaVersion}`);
+  }
+
+  getRegisteredEvents() {
+    return Array.from(this.validators.keys());
+  }
+
   validate(event) {
     if (!this.initialized) {
-      throw new Error("EventValidator not initialized. Call init() at startup.");
+      throw new Error('EventValidator not initialized. Call init() at startup.');
+    }
+
+    if (!event || typeof event !== 'object' || Array.isArray(event)) {
+      throw new SchemaValidationError('Event must be a non-null object', []);
     }
 
     const key = `${event.eventType}:${event.schemaVersion}`;

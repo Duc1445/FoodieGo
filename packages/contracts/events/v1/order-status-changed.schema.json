@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://foodiego.com/schemas/v1/order-status-changed.schema.json",
+  "title": "OrderStatusChanged",
+  "type": "object",
+  "allOf": [
+    { "$ref": "../common/event-metadata.schema.json" }
+  ],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "eventType": { "const": "OrderStatusChanged" },
+    "aggregateType": { "const": "Order" },
+    "aggregateId": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "fromState": { "type": "string" },
+        "toState": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "reason": { "type": "string" },
+        "cityId": { "type": "string" },
+        "surgeMultiplier": { "type": "number" },
+        "pickupLat": { "type": "number" },
+        "pickupLng": { "type": "number" },
+        "sentAtMs": { "type": "number" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["orderId", "toState"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["eventType", "aggregateType", "aggregateId", "payload"]
+}

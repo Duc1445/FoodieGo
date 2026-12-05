@@ -9,19 +9,37 @@
   "properties": {
     "schemaVersion": { "const": "v1" },
     "eventType": { "const": "InventoryReservationFailed" },
-    "aggregateType": { "const": "Inventory" },
+    "aggregateType": { "enum": ["Inventory", "Order"] },
     "aggregateId": { "type": "string" },
     "payload": {
       "type": "object",
       "properties": {
+        "orderId": { "type": "string" },
+        "reservationId": { "type": "string" },
         "restaurantId": { "type": "string" },
         "reason": { "type": "string" },
         "failedItems": {
           "type": "array",
           "items": { "type": "string" }
-        }
+        },
+        "traceId": { "type": "string" }
       },
-      "required": ["restaurantId", "reason"],
+      "anyOf": [
+        {
+          "properties": {
+            "orderId": { "type": "string" },
+            "reason": { "type": "string" }
+          },
+          "required": ["orderId", "reason"]
+        },
+        {
+          "properties": {
+            "restaurantId": { "type": "string" },
+            "reason": { "type": "string" }
+          },
+          "required": ["restaurantId", "reason"]
+        }
+      ],
       "additionalProperties": false
     }
   },

@@ -11,6 +11,7 @@ export const EventTypes = {
   ORDER_CONFIRMED: 'OrderConfirmed',
   ORDER_CANCELLED: 'OrderCancelled',
   ORDER_FAILED: 'OrderFailed',
+  ORDER_STATUS_CHANGED: 'OrderStatusChanged',
 
   // Cart Domain
   CART_CREATED: 'CartCreated',
@@ -27,18 +28,42 @@ export const EventTypes = {
   // Inventory Domain
   INVENTORY_RESERVED: 'InventoryReserved',
   INVENTORY_RESERVATION_FAILED: 'InventoryReservationFailed',
+  RESERVATION_FAILED: 'ReservationFailed',
   INVENTORY_RELEASED: 'InventoryReleased',
-  INVENTORY_EXPIRED: 'InventoryExpired',
+  RESERVE_INVENTORY_COMMAND: 'ReserveInventoryCommand',
   RELEASE_INVENTORY_COMMAND: 'ReleaseInventoryCommand',
 
   // Payment Domain
   PAYMENT_REQUESTED: 'PaymentRequested',
   PAYMENT_AUTHORIZED: 'PaymentAuthorized',
   PAYMENT_CAPTURED: 'PaymentCaptured',
+  PAYMENT_COMPLETED: 'PaymentCompleted',
   PAYMENT_FAILED: 'PaymentFailed',
   PAYMENT_REFUND_REQUESTED: 'PaymentRefundRequested',
   PAYMENT_REFUNDED: 'PaymentRefunded',
   PAYMENT_EXPIRED: 'PaymentExpired',
+  REFUND_PAYMENT_COMMAND: 'RefundPaymentCommand',
+};
+
+const EXPLICIT_TOPIC_MAP = {
+  [EventTypes.RELEASE_INVENTORY_COMMAND]: 'foodiego.inventory.events',
+  [EventTypes.RESERVE_INVENTORY_COMMAND]: 'foodiego.inventory.events',
+  [EventTypes.RESERVATION_FAILED]: 'foodiego.inventory.events',
+  [EventTypes.INVENTORY_RESERVED]: 'foodiego.inventory.events',
+  [EventTypes.INVENTORY_RESERVATION_FAILED]: 'foodiego.inventory.events',
+  [EventTypes.INVENTORY_RELEASED]: 'foodiego.inventory.events',
+
+  [EventTypes.REFUND_PAYMENT_COMMAND]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_REQUESTED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_AUTHORIZED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_CAPTURED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_COMPLETED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_FAILED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_REFUND_REQUESTED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_REFUNDED]: 'foodiego.payment.events',
+  [EventTypes.PAYMENT_EXPIRED]: 'foodiego.payment.events',
+
+  [EventTypes.ORDER_STATUS_CHANGED]: 'foodiego.orders.events',
 };
 
 export class EventRegistry {
@@ -47,11 +72,14 @@ export class EventRegistry {
   }
 
   static getTopicFor(eventType) {
-    // Basic routing mapping, can be expanded to return specific exchanges/topics
     if (!this.isValidEvent(eventType)) {
       throw new Error(`Unknown event type: ${eventType}`);
     }
-    // Example: OrderCreated -> foodiego.orders.events
+
+    if (Object.prototype.hasOwnProperty.call(EXPLICIT_TOPIC_MAP, eventType)) {
+      return EXPLICIT_TOPIC_MAP[eventType];
+    }
+
     const prefix = eventType.startsWith('Order')
       ? 'orders'
       : eventType.startsWith('Cart') || eventType.startsWith('Item')

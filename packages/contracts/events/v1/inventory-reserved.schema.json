@@ -9,16 +9,35 @@
   "properties": {
     "schemaVersion": { "const": "v1" },
     "eventType": { "const": "InventoryReserved" },
-    "aggregateType": { "const": "Inventory" },
+    "aggregateType": { "enum": ["Inventory", "Order"] },
     "aggregateId": { "type": "string" },
     "payload": {
       "type": "object",
       "properties": {
+        "orderId": { "type": "string" },
         "reservationId": { "type": "string" },
         "restaurantId": { "type": "string" },
-        "expiresAt": { "$ref": "../common/timestamp.schema.json" }
+        "status": { "type": "string" },
+        "expiresAt": { "$ref": "../common/timestamp.schema.json" },
+        "items": { "type": "array" },
+        "traceId": { "type": "string" }
       },
-      "required": ["reservationId", "restaurantId", "expiresAt"],
+      "anyOf": [
+        {
+          "properties": {
+            "orderId": { "type": "string" }
+          },
+          "required": ["orderId"]
+        },
+        {
+          "properties": {
+            "reservationId": { "type": "string" },
+            "restaurantId": { "type": "string" },
+            "expiresAt": { "$ref": "../common/timestamp.schema.json" }
+          },
+          "required": ["reservationId", "restaurantId", "expiresAt"]
+        }
+      ],
       "additionalProperties": false
     }
   },

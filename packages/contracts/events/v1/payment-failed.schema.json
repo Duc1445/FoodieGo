@@ -9,20 +9,38 @@
   "properties": {
     "schemaVersion": { "const": "v1" },
     "eventType": { "const": "PaymentFailed" },
-    "aggregateType": { "const": "Payment" },
+    "aggregateType": { "enum": ["Payment", "Order"] },
     "aggregateId": { "type": "string" },
     "payload": {
       "type": "object",
       "properties": {
+        "orderId": { "type": "string" },
+        "paymentId": { "type": "string" },
         "transactionId": { "type": "string" },
         "provider": {
           "type": "string",
           "enum": ["STRIPE", "VNPAY"]
         },
         "reason": { "type": "string" },
-        "errorCode": { "type": "string" }
+        "errorCode": { "type": "string" },
+        "traceId": { "type": "string" }
       },
-      "required": ["provider", "reason"],
+      "anyOf": [
+        {
+          "properties": {
+            "orderId": { "type": "string" },
+            "reason": { "type": "string" }
+          },
+          "required": ["orderId", "reason"]
+        },
+        {
+          "properties": {
+            "provider": { "type": "string", "enum": ["STRIPE", "VNPAY"] },
+            "reason": { "type": "string" }
+          },
+          "required": ["provider", "reason"]
+        }
+      ],
       "additionalProperties": false
     }
   },

@@ -22,6 +22,8 @@
     "PaymentAuthorized": "Payment",
     "PaymentFailed": "Payment",
     "PaymentRequested": "Payment",
+    "PaymentRefunded": "Payment",
+    "RefundPaymentCommand": "Payment",
     "NotificationSent": "Fast",
     "default": "Reliable"
   }

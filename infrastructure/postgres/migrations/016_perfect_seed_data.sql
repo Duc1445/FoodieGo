@@ -44,10 +44,10 @@ BEGIN
     (r_id, u_id, 'Restaurant ' || i, 'Desc ' || i, 'Address ' || i, '0901000' || i, true, 4.5);
     
     -- Insert menu items
-    INSERT INTO menu_items (id, restaurant_id, name, description, price, is_available)
+    INSERT INTO menu_items (id, restaurant_id, name, description, price, status)
     VALUES
-    (gen_random_uuid(), r_id, 'Item A' || i, 'Desc A', 10.5, true),
-    (gen_random_uuid(), r_id, 'Item B' || i, 'Desc B', 15.0, true);
+    (gen_random_uuid(), r_id, 'Item A' || i, 'Desc A', 10.5, 'AVAILABLE'),
+    (gen_random_uuid(), r_id, 'Item B' || i, 'Desc B', 15.0, 'AVAILABLE');
   END LOOP;
 END $$;
 

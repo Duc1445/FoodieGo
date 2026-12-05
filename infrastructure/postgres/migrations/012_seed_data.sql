@@ -66,79 +66,79 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 60 Menu Items (10 per restaurant)
 -- Restaurant 1 (Pho Da Nang)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Tai', 'Rare beef noodle soup', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Nam', 'Flank beef noodle soup', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Gau', 'Brisket beef noodle soup', 55000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Vien', 'Beef meatball noodle soup', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Dac Biet', 'Special beef noodle soup', 70000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Ga', 'Chicken noodle soup', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Cuon', 'Pho rolls', 60000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Tra Sua', 'Milk tea', 25000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Cafe Sua Da', 'Iced milk coffee', 20000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Tai', 'Rare beef noodle soup', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Nam', 'Flank beef noodle soup', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Gau', 'Brisket beef noodle soup', 55000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Bo Vien', 'Beef meatball noodle soup', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Dac Biet', 'Special beef noodle soup', 70000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Ga', 'Chicken noodle soup', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Pho Cuon', 'Pho rolls', 60000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Tra Sua', 'Milk tea', 25000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555555', 'Cafe Sua Da', 'Iced milk coffee', 20000, 'AVAILABLE');
 
 -- Restaurant 2 (Bun Bo Hue)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Tai', 'Rare beef Bun Bo', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Nam', 'Flank Bun Bo', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Gio Heo', 'Pork knuckle Bun Bo', 55000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Cha Cua', 'Crab cake Bun Bo', 55000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Dac Biet', 'Special Bun Bo', 70000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', 'Cha Gio', 'Spring rolls', 40000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', 'Nem Lui', 'Pork skewers', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Nuoc Mia', 'Sugarcane juice', 15000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Cafe Sua Da', 'Iced milk coffee', 20000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Tai', 'Rare beef Bun Bo', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Nam', 'Flank Bun Bo', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Gio Heo', 'Pork knuckle Bun Bo', 55000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Cha Cua', 'Crab cake Bun Bo', 55000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Bun Bo Dac Biet', 'Special Bun Bo', 70000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', 'Cha Gio', 'Spring rolls', 40000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', 'Nem Lui', 'Pork skewers', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Nuoc Mia', 'Sugarcane juice', 15000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000002', '55555555-5555-5555-5555-555555555555', 'Cafe Sua Da', 'Iced milk coffee', 20000, 'AVAILABLE');
 
 -- Restaurant 3 (Seafood Bay)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Muc Hap Gung', 'Steamed squid with ginger', 120000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Tom Nuong Muoi Ot', 'Grilled shrimp with chili salt', 150000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Ghe Hap', 'Steamed blue crab', 180000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Ngao Hap Thai', 'Thai-style steamed clams', 80000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Lau Hai San', 'Seafood hotpot', 300000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Com Chien Hai San', 'Seafood fried rice', 90000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '22222222-2222-2222-2222-222222222222', 'Mi Xao Hai San', 'Seafood fried noodles', 90000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Bia Huda', 'Huda Beer', 20000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Bia Tiger', 'Tiger Beer', 25000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Muc Hap Gung', 'Steamed squid with ginger', 120000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Tom Nuong Muoi Ot', 'Grilled shrimp with chili salt', 150000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Ghe Hap', 'Steamed blue crab', 180000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Ngao Hap Thai', 'Thai-style steamed clams', 80000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '33333333-3333-3333-3333-333333333333', 'Lau Hai San', 'Seafood hotpot', 300000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Com Chien Hai San', 'Seafood fried rice', 90000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '22222222-2222-2222-2222-222222222222', 'Mi Xao Hai San', 'Seafood fried noodles', 90000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Bia Huda', 'Huda Beer', 20000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000003', '55555555-5555-5555-5555-555555555555', 'Bia Tiger', 'Tiger Beer', 25000, 'AVAILABLE');
 
 -- Restaurant 4 (Com Ga Hoi An)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Xe', 'Shredded chicken rice', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Quay', 'Roast chicken rice', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Luoc', 'Boiled chicken rice', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Dac Biet', 'Special chicken rice', 65000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '33333333-3333-3333-3333-333333333333', 'Ga Chat Phao', 'Chopped chicken', 120000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '44444444-4444-4444-4444-444444444444', 'Goi Ga', 'Chicken salad', 70000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '44444444-4444-4444-4444-444444444444', 'Long Ga Xao', 'Stir-fried chicken offal', 60000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Sua Dau Nanh', 'Soy milk', 15000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Nuoc Suoi', 'Mineral water', 10000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Xe', 'Shredded chicken rice', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Quay', 'Roast chicken rice', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Luoc', 'Boiled chicken rice', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Com Ga Dac Biet', 'Special chicken rice', 65000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '33333333-3333-3333-3333-333333333333', 'Ga Chat Phao', 'Chopped chicken', 120000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '44444444-4444-4444-4444-444444444444', 'Goi Ga', 'Chicken salad', 70000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '44444444-4444-4444-4444-444444444444', 'Long Ga Xao', 'Stir-fried chicken offal', 60000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Sua Dau Nanh', 'Soy milk', 15000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Nuoc Suoi', 'Mineral water', 10000, 'AVAILABLE');
 
 -- Restaurant 5 (Banh Mi Chuc)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Thit Nuong', 'Grilled pork sandwich', 20000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Cha Lua', 'Vietnamese sausage sandwich', 20000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Thit Kho', 'Braised pork sandwich', 25000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Op La', 'Fried egg sandwich', 15000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Dac Biet', 'Special sandwich', 30000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '44444444-4444-4444-4444-444444444444', 'Xoi Man', 'Savory sticky rice', 25000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '44444444-4444-4444-4444-444444444444', 'Xoi Ga', 'Chicken sticky rice', 30000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Sua Bap', 'Corn milk', 15000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Tra Sua', 'Milk tea', 20000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Thit Nuong', 'Grilled pork sandwich', 20000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Cha Lua', 'Vietnamese sausage sandwich', 20000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Thit Kho', 'Braised pork sandwich', 25000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Op La', 'Fried egg sandwich', 15000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '33333333-3333-3333-3333-333333333333', 'Banh Mi Dac Biet', 'Special sandwich', 30000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '44444444-4444-4444-4444-444444444444', 'Xoi Man', 'Savory sticky rice', 25000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '44444444-4444-4444-4444-444444444444', 'Xoi Ga', 'Chicken sticky rice', 30000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Sua Bap', 'Corn milk', 15000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000005', '55555555-5555-5555-5555-555555555555', 'Tra Sua', 'Milk tea', 20000, 'AVAILABLE');
 
 -- Restaurant 6 (Mi Quang Co)
-INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, is_available) VALUES
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ga', 'Chicken Mi Quang', 40000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Tom Thit', 'Shrimp & Pork Mi Quang', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ech', 'Frog Mi Quang', 50000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ca Loc', 'Snakehead fish Mi Quang', 45000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Dac Biet', 'Special Mi Quang', 60000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '44444444-4444-4444-4444-444444444444', 'Banh Trang Nuong', 'Grilled rice paper', 15000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '44444444-4444-4444-4444-444444444444', 'Ram It', 'Fried dumplings', 30000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Che Dau Den', 'Black bean sweet soup', 20000, true),
-(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Nuoc Cam', 'Orange juice', 25000, true);
+INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, status) VALUES
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ga', 'Chicken Mi Quang', 40000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Tom Thit', 'Shrimp & Pork Mi Quang', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ech', 'Frog Mi Quang', 50000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Ca Loc', 'Snakehead fish Mi Quang', 45000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'Mi Quang Dac Biet', 'Special Mi Quang', 60000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '44444444-4444-4444-4444-444444444444', 'Banh Trang Nuong', 'Grilled rice paper', 15000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '44444444-4444-4444-4444-444444444444', 'Ram It', 'Fried dumplings', 30000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Tra Da', 'Iced tea', 5000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Che Dau Den', 'Black bean sweet soup', 20000, 'AVAILABLE'),
+(gen_random_uuid(), 'e0000000-0000-0000-0000-000000000006', '55555555-5555-5555-5555-555555555555', 'Nuoc Cam', 'Orange juice', 25000, 'AVAILABLE');

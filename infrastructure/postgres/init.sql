@@ -313,26 +313,30 @@ VALUES (
   'customer'
 ) ON CONFLICT (email) DO NOTHING;
 
+-- approval_status is added later (migration 004 merchant_status DEFAULT 'APPROVED', renamed in 014)
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS driver_license VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS vehicle_type VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS vehicle_plate VARCHAR(50);
+
 -- Merchant account (password: 123456)
-INSERT INTO users (id, email, password, full_name, role, approval_status)
+INSERT INTO users (id, email, password, full_name, role)
 VALUES (
   '00000000-0000-4000-0000-333333333333',
   'merchant@foodiego.com',
   '$2a$10$leucJlIpKICtGDhom.8nDujFWf9CC4g1xfmRYLwloU9MV9/./vHG.',
   'FoodieGo Merchant',
-  'merchant',
-  'APPROVED'
+  'merchant'
 ) ON CONFLICT (email) DO NOTHING;
 
 -- Driver account (password: 123456)
-INSERT INTO users (id, email, password, full_name, role, approval_status, driver_license, vehicle_type, vehicle_plate)
+INSERT INTO users (id, email, password, full_name, role, driver_license, vehicle_type, vehicle_plate)
 VALUES (
   '00000000-0000-4000-0000-444444444444',
   'driver@foodiego.com',
   '$2a$10$leucJlIpKICtGDhom.8nDujFWf9CC4g1xfmRYLwloU9MV9/./vHG.',
   'FoodieGo Driver',
   'driver',
-  'APPROVED',
   'DL-999999',
   'Motorcycle',
   '59X1-12345'
@@ -502,19 +506,18 @@ BEGIN
   END IF;
 END $$;
 
- D O   \ $ \ $   
- D E C L A R E 
-     c o n s t r a i n t _ n a m e   t e x t ; 
- B E G I N 
-     S E L E C T   c o n n a m e   I N T O   c o n s t r a i n t _ n a m e 
-     F R O M   p g _ c o n s t r a i n t 
-     W H E R E   c o n r e l i d   =   ' d e l i v e r y ' : : r e g c l a s s   A N D   c o n t y p e   =   ' c '   A N D   p g _ g e t _ c o n s t r a i n t d e f ( o i d )   L I K E   ' % s t a t u s % ' ; 
-     
-     I F   c o n s t r a i n t _ n a m e   I S   N O T   N U L L   T H E N 
-         E X E C U T E   ' A L T E R   T A B L E   d e l i v e r y   D R O P   C O N S T R A I N T   '   | |   c o n s t r a i n t _ n a m e ; 
-     E N D   I F ; 
-     
-     A L T E R   T A B L E   d e l i v e r y   A D D   C O N S T R A I N T   d e l i v e r y _ s t a t u s _ c h e c k   C H E C K   ( s t a t u s   I N   ( ' w a i t i n g ' , ' a c c e p t e d ' , ' p i c k e d _ u p ' , ' d e l i v e r i n g ' , ' d e l i v e r e d ' ) ) ; 
- E N D   \ $ \ $ ; 
-  
- 
+DO $$ 
+DECLARE
+  constraint_name text;
+BEGIN
+  SELECT conname INTO constraint_name
+  FROM pg_constraint
+  WHERE conrelid = 'delivery'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%status%';
+  
+  IF constraint_name IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE delivery DROP CONSTRAINT ' || constraint_name;
+  END IF;
+  
+  ALTER TABLE delivery ADD CONSTRAINT delivery_status_check CHECK (status IN ('waiting','accepted','picked_up','delivering','delivered'));
+END $$;
+

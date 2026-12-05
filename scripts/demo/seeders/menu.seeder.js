@@ -10,7 +10,7 @@ export async function seedMenu(pool, categories, menuItems) {
        ON CONFLICT (id) DO UPDATE SET 
          name = EXCLUDED.name,
          description = EXCLUDED.description`,
-      values
+      values,
     );
   }
 
@@ -18,16 +18,16 @@ export async function seedMenu(pool, categories, menuItems) {
   for (const item of menuItems) {
     const values = MenuItemMapper.toDb(item);
     await pool.query(
-      `INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, image_url, is_available, preparation_time)
+      `INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price, image_url, status, preparation_time)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO UPDATE SET 
          name = EXCLUDED.name,
          description = EXCLUDED.description,
          price = EXCLUDED.price,
          image_url = EXCLUDED.image_url,
-         is_available = EXCLUDED.is_available,
+         status = EXCLUDED.status,
          preparation_time = EXCLUDED.preparation_time`,
-      values
+      values,
     );
   }
 }

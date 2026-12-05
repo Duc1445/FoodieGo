@@ -1,13 +1,15 @@
 import pool from '../../../config/database.js';
 
-export const create = async (orderId) => {
-  const { rows } = await pool.query(
+// Idempotent: one delivery per order (callers hold the order row lock).
+export const create = async (orderId, db = pool) => {
+  const { rows } = await db.query(
     `INSERT INTO delivery (id, order_id, status, created_at, updated_at)
-     VALUES (gen_random_uuid(), $1, 'waiting', NOW(), NOW())
+     SELECT gen_random_uuid(), $1, 'waiting', NOW(), NOW()
+     WHERE NOT EXISTS (SELECT 1 FROM delivery WHERE order_id = $1)
      RETURNING *`,
     [orderId],
   );
-  return rows[0];
+  return rows[0] || null;
 };
 
 export const findByOrderId = async (orderId) => {
@@ -15,10 +17,15 @@ export const findByOrderId = async (orderId) => {
   return rows[0] || null;
 };
 
+export const findById = async (deliveryId) => {
+  const { rows } = await pool.query(`SELECT * FROM delivery WHERE id = $1`, [deliveryId]);
+  return rows[0] || null;
+};
+
 export const assignDriver = async (deliveryId, driverId) => {
   const { rows } = await pool.query(
     `UPDATE delivery SET driver_id = $2, status = 'accepted', updated_at = NOW()
-     WHERE id = $1
+     WHERE id = $1 AND status = 'waiting'
      RETURNING *`,
     [deliveryId, driverId],
   );

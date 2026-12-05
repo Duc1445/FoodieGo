@@ -13,10 +13,16 @@ export class PaymentDomainService {
 
   async processPaymentRequest(event) {
     const { orderId, amount, currency, paymentMethod, traceId, providerId } = event.payload;
-    const idempotencyKey = event.eventId; 
+    const idempotencyKey = event.eventId;
     const correlationId = event.metadata?.correlation_id || idempotencyKey;
 
     metrics.increment('payment_requests_total');
+
+    // One payment per order, whatever eventId a repeated PaymentRequested carries.
+    if (await this.repository.getPaymentByOrderId(orderId)) {
+      logger.info({ orderId }, 'Payment already requested for order');
+      return;
+    }
 
     const gateway = this.gatewayRegistry.resolve(providerId || 'mock');
 
@@ -46,7 +52,10 @@ export class PaymentDomainService {
     }
 
     try {
-      logger.info({ paymentId, orderId, amount, gateway: providerId || 'mock', eventId: idempotencyKey }, 'Calling Payment Gateway');
+      logger.info(
+        { paymentId, orderId, amount, gateway: providerId || 'mock', eventId: idempotencyKey },
+        'Calling Payment Gateway',
+      );
       await this.repository.updatePaymentStatus(paymentId, PaymentStatus.PENDING);
 
       const gatewayRes = await gateway.authorize({
@@ -70,21 +79,31 @@ export class PaymentDomainService {
       }
     } catch (err) {
       metrics.increment('payment_timeout_total');
-      logger.error({ paymentId, orderId, gateway: providerId || 'mock', err: err.message }, 'Gateway error — payment timeout');
+      logger.error(
+        { paymentId, orderId, gateway: providerId || 'mock', err: err.message },
+        'Gateway error — payment timeout',
+      );
       throw err;
     }
 
     // Persist Domain Events without outbox
     const client = await pool.connect();
     try {
-        await client.query('BEGIN');
-        await this._persistAggregateState(aggregate, correlationId, idempotencyKey, event.payload.traceId, null, client);
-        await client.query('COMMIT');
-    } catch(err) {
-        await client.query('ROLLBACK');
-        throw err;
+      await client.query('BEGIN');
+      await this._persistAggregateState(
+        aggregate,
+        correlationId,
+        idempotencyKey,
+        event.payload.traceId,
+        null,
+        client,
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
     } finally {
-        client.release();
+      client.release();
     }
   }
 
@@ -95,10 +114,10 @@ export class PaymentDomainService {
     status,
     payload,
     traceparentHeader,
-    trx
+    trx,
   ) {
     return await withSpan('Process Webhook Event', async (span) => {
-      const { reference } = payload.data; 
+      const { reference } = payload.data;
       span.setAttribute('event.id', eventId);
       span.setAttribute('event.status', status);
 
@@ -109,7 +128,14 @@ export class PaymentDomainService {
 
       if (payload.sequence && paymentRecord.gateway_sequence) {
         if (payload.sequence <= paymentRecord.gateway_sequence) {
-          logger.info({ paymentId: paymentRecord.id, seq: payload.sequence, storedSeq: paymentRecord.gateway_sequence }, 'Dropping older webhook sequence');
+          logger.info(
+            {
+              paymentId: paymentRecord.id,
+              seq: payload.sequence,
+              storedSeq: paymentRecord.gateway_sequence,
+            },
+            'Dropping older webhook sequence',
+          );
           span.setStatus({ code: 1, message: 'Dropped: stale sequence' });
           return;
         }
@@ -123,16 +149,20 @@ export class PaymentDomainService {
       });
 
       if (status === 'AUTHORIZED' || status === 'CAPTURED') {
-        if (aggregate.status === PaymentStatus.PENDING || aggregate.status === PaymentStatus.UNKNOWN || aggregate.status === PaymentStatus.CREATED) {
+        if (
+          aggregate.status === PaymentStatus.PENDING ||
+          aggregate.status === PaymentStatus.UNKNOWN ||
+          aggregate.status === PaymentStatus.CREATED
+        ) {
           aggregate.authorize(providerTransactionId);
           metrics.increment('payment_authorized_total');
         } else if (aggregate.status === PaymentStatus.AUTHORIZED && status === 'CAPTURED') {
           aggregate.capture(providerTransactionId);
         }
-      } else if (status === 'FAILED') {
+      } else if (status === 'FAILED' || status === 'DECLINED') {
         if (aggregate.status !== PaymentStatus.FAILED) {
-           aggregate.fail('Gateway reported failure via webhook');
-           metrics.increment('payment_failed_total');
+          aggregate.fail('Gateway reported failure via webhook');
+          metrics.increment('payment_failed_total');
         }
       }
 
@@ -142,23 +172,28 @@ export class PaymentDomainService {
       }
 
       const correlationId = paymentRecord.idempotency_key;
-      const outboxEvents = this._buildOutboxEvent(aggregate, correlationId, eventId, traceparentHeader);
-      
+      const outboxEvents = this._buildOutboxEvent(
+        aggregate,
+        correlationId,
+        eventId,
+        traceparentHeader,
+      );
+
       // DB UPDATE and INSERT — child spans auto-emitted by OTel pg instrumentation
       const updated = await this.repository.tryTransitionStatus(
-        trx, 
-        aggregate.id, 
-        paymentRecord.status, 
+        trx,
+        aggregate.id,
+        paymentRecord.status,
         aggregate.status,
         {
           gatewaySequence: payload.sequence,
-          providerTransactionId: providerTransactionId
-        }
+          providerTransactionId: providerTransactionId,
+        },
       );
 
       if (updated) {
-        for(const event of outboxEvents) {
-           await this.repository._insertOutboxEvent(trx, aggregate.id, event);
+        for (const event of outboxEvents) {
+          await this.repository._insertOutboxEvent(trx, aggregate.id, event);
         }
       }
 
@@ -169,7 +204,7 @@ export class PaymentDomainService {
   async refundPayment(orderId, reason, traceId) {
     return await withSpan('Refund Flow', async (rootSpan) => {
       metrics.increment('payment_refund_requests_total');
-      
+
       const paymentRecord = await this.repository.getPaymentByOrderId(orderId);
       if (!paymentRecord) {
         logger.warn({ orderId }, 'No payment found to refund for cancelled order');
@@ -186,48 +221,67 @@ export class PaymentDomainService {
 
       if (aggregate.status === PaymentStatus.REFUNDED) return;
 
+      // Nothing captured yet (PENDING/FAILED/...): the order saga re-issues RefundPaymentCommand
+      // once PaymentAuthorized arrives, so a late authorization after cancel is still refunded.
+      if (
+        ![PaymentStatus.AUTHORIZED, PaymentStatus.CAPTURED, PaymentStatus.REFUND_PENDING].includes(
+          aggregate.status,
+        )
+      ) {
+        logger.info(
+          { orderId, status: aggregate.status },
+          'Refund skipped: payment not authorized',
+        );
+        return;
+      }
+
       const refundIdempotencyKey = `refund_${paymentRecord.id}`;
       const correlationId = paymentRecord.idempotency_key;
 
       const client = await pool.connect();
       let updated;
       try {
-         await withSpan('Acquire Refund Ownership', async (acquireSpan) => {
-           await client.query('BEGIN');
+        await withSpan('Acquire Refund Ownership', async (acquireSpan) => {
+          await client.query('BEGIN');
 
-           const lockedPayment = await this.repository.tryLockForRefund(client, orderId);
-           if (!lockedPayment) {
-               await client.query('ROLLBACK');
-               return;
-           }
+          const lockedPayment = await this.repository.tryLockForRefund(client, orderId);
+          if (!lockedPayment) {
+            await client.query('ROLLBACK');
+            return;
+          }
 
-           aggregate.markRefundPending(reason);
-           updated = await this.repository.tryTransitionStatus(
-             client,
-             aggregate.id,
-             [PaymentStatus.AUTHORIZED, PaymentStatus.CAPTURED],
-             PaymentStatus.REFUND_PENDING
-           );
-           if (updated) {
-               const pendingEvents = this._buildOutboxEvent(aggregate, correlationId, refundIdempotencyKey, traceId);
-               await withSpan('Outbox Insert', async () => {
-                   for(const ev of pendingEvents) {
-                       await this.repository._insertOutboxEvent(client, aggregate.id, ev);
-                   }
-               });
-           }
-           await client.query('COMMIT');
-         });
-      } catch(err) {
-         await client.query('ROLLBACK');
-         client.release();
-         metrics.increment('payment_refund_failed_total');
-         throw err;
+          aggregate.markRefundPending(reason);
+          updated = await this.repository.tryTransitionStatus(
+            client,
+            aggregate.id,
+            [PaymentStatus.AUTHORIZED, PaymentStatus.CAPTURED],
+            PaymentStatus.REFUND_PENDING,
+          );
+          if (updated) {
+            const pendingEvents = this._buildOutboxEvent(
+              aggregate,
+              correlationId,
+              refundIdempotencyKey,
+              traceId,
+            );
+            await withSpan('Outbox Insert', async () => {
+              for (const ev of pendingEvents) {
+                await this.repository._insertOutboxEvent(client, aggregate.id, ev);
+              }
+            });
+          }
+          await client.query('COMMIT');
+        });
+      } catch (err) {
+        await client.query('ROLLBACK');
+        client.release();
+        metrics.increment('payment_refund_failed_total');
+        throw err;
       }
 
       if (!updated) {
-          client.release();
-          return; // Already refunded or invalid state
+        client.release();
+        return; // Already refunded or invalid state
       }
 
       aggregate.clearEvents ? aggregate.clearEvents() : aggregate.pullDomainEvents();
@@ -238,8 +292,11 @@ export class PaymentDomainService {
       try {
         await withSpan('Gateway Refund', async (gwSpan) => {
           gwSpan.setAttribute('gateway', provider);
-          logger.info({ paymentId: aggregate.id, gateway: provider, reason }, 'Requesting refund from gateway');
-          
+          logger.info(
+            { paymentId: aggregate.id, gateway: provider, reason },
+            'Requesting refund from gateway',
+          );
+
           const startGw = process.hrtime.bigint();
           gatewayRes = await gateway.refund({
             paymentId: aggregate.id,
@@ -248,7 +305,11 @@ export class PaymentDomainService {
             idempotencyKey: refundIdempotencyKey,
           });
           const endGw = process.hrtime.bigint();
-          metrics.observe('payment_gateway_request_duration_seconds', Number(endGw - startGw) / 1e9, { gateway: provider, operation: 'refund', status: 'success' });
+          metrics.observe(
+            'payment_gateway_request_duration_seconds',
+            Number(endGw - startGw) / 1e9,
+            { gateway: provider, operation: 'refund', status: 'success' },
+          );
         });
       } catch (err) {
         logger.error({ err: err.message, gateway: provider }, 'Failed to refund payment');
@@ -260,36 +321,41 @@ export class PaymentDomainService {
 
       if (gatewayRes.status === 'REFUNDED') {
         try {
-            await withSpan('Persist State', async (persistSpan) => {
-                await client.query('BEGIN');
-                aggregate.refund(reason);
-                const outboxEvents = this._buildOutboxEvent(aggregate, correlationId, refundIdempotencyKey, traceId);
-                
-                const completed = await this.repository.tryTransitionStatus(
-                  client,
-                  aggregate.id,
-                  PaymentStatus.REFUND_PENDING,
-                  PaymentStatus.REFUNDED
-                );
-                if (completed) {
-                    await withSpan('Outbox Insert', async () => {
-                        for (const event of outboxEvents) {
-                           await this.repository._insertOutboxEvent(client, aggregate.id, event);
-                        }
-                    });
+          await withSpan('Persist State', async (persistSpan) => {
+            await client.query('BEGIN');
+            aggregate.refund(reason);
+            const outboxEvents = this._buildOutboxEvent(
+              aggregate,
+              correlationId,
+              refundIdempotencyKey,
+              traceId,
+            );
+
+            const completed = await this.repository.tryTransitionStatus(
+              client,
+              aggregate.id,
+              PaymentStatus.REFUND_PENDING,
+              PaymentStatus.REFUNDED,
+            );
+            if (completed) {
+              await withSpan('Outbox Insert', async () => {
+                for (const event of outboxEvents) {
+                  await this.repository._insertOutboxEvent(client, aggregate.id, event);
                 }
-                await client.query('COMMIT');
-                metrics.increment('payment_refund_success_total');
-            });
-        } catch(err) {
-            await client.query('ROLLBACK');
-            metrics.increment('payment_refund_failed_total');
+              });
+            }
+            await client.query('COMMIT');
+            metrics.increment('payment_refund_success_total');
+          });
+        } catch (err) {
+          await client.query('ROLLBACK');
+          metrics.increment('payment_refund_failed_total');
         } finally {
-            client.release();
+          client.release();
         }
       } else {
-          client.release();
-          metrics.increment('payment_refund_failed_total');
+        client.release();
+        metrics.increment('payment_refund_failed_total');
       }
     });
   }
@@ -321,7 +387,14 @@ export class PaymentDomainService {
     return outboxEvents;
   }
 
-  async _persistAggregateState(aggregate, correlationId, causationId, traceId, traceparent = null, trx) {
+  async _persistAggregateState(
+    aggregate,
+    correlationId,
+    causationId,
+    traceId,
+    traceparent = null,
+    trx,
+  ) {
     const outboxEvents = this._buildOutboxEvent(aggregate, correlationId, causationId, traceparent);
 
     // Domain invariant: the DECLINED path is expected to emit at most one event.
@@ -330,7 +403,7 @@ export class PaymentDomainService {
     if (outboxEvents.length > 1) {
       throw new Error(
         `_persistAggregateState: expected at most 1 outbox event, got ${outboxEvents.length}. ` +
-        `Use tryTransitionStatus with explicit outbox events for multi-event aggregates.`
+          `Use tryTransitionStatus with explicit outbox events for multi-event aggregates.`,
       );
     }
 

@@ -28,13 +28,22 @@ import { VNPayGateway } from './infrastructure/gateways/vnpay.gateway.js';
 const paymentRepo = new PaymentRepository();
 const secretMapping = {
   v1: process.env.WEBHOOK_SECRET_V1 || 'mock-secret',
-  default: process.env.WEBHOOK_SECRET || 'mock-secret'
+  default: process.env.WEBHOOK_SECRET || 'mock-secret',
 };
 
 // Register Gateways
 gatewayRegistry.register('mock', new MockGateway(secretMapping.default, paymentRepo));
-gatewayRegistry.register('stripe', new StripeGateway(process.env.STRIPE_SECRET_KEY || 'sk_test_123'));
-gatewayRegistry.register('vnpay', new VNPayGateway(process.env.VNPAY_TMN_CODE || 'VNPAY', process.env.VNPAY_SECRET || 'vnpay-secret'));
+gatewayRegistry.register(
+  'stripe',
+  new StripeGateway(process.env.STRIPE_SECRET_KEY || 'sk_test_123'),
+);
+gatewayRegistry.register(
+  'vnpay',
+  new VNPayGateway(
+    process.env.VNPAY_TMN_CODE || 'VNPAY',
+    process.env.VNPAY_SECRET || 'vnpay-secret',
+  ),
+);
 
 const paymentService = new PaymentDomainService(paymentRepo, gatewayRegistry);
 
@@ -49,6 +58,28 @@ app.use(metrics.httpMiddleware()); // Prometheus metrics (standardized)
 
 // ─── Routes ────────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'payment-service' }));
+// Payment status for an order (the gateway enforces authentication).
+app.get('/payments/:orderId', async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.orderId))
+      return res.status(404).json({ error: 'NOT_FOUND' });
+    const p = await paymentRepo.getPaymentByOrderId(req.params.orderId);
+    if (!p) return res.status(404).json({ error: 'NOT_FOUND' });
+    return res.json({
+      payment: {
+        id: p.id,
+        orderId: p.order_id,
+        status: p.status,
+        amount: Number(p.amount),
+        currency: p.currency,
+        paymentMethod: p.payment_method,
+        updatedAt: p.updated_at,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 app.get('/metrics', async (_req, res) => {
   res.set('Content-Type', metrics.contentType);
   res.end(await metrics.getMetrics());

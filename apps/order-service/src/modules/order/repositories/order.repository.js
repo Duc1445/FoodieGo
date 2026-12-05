@@ -5,7 +5,7 @@ export class OrderRepository {
     const client = await pool.connect();
     try {
       const query = `
-        SELECT id, restaurant_id as "restaurantId", status, total, created_at as "createdAt"
+        SELECT id, restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
         FROM orders
         WHERE user_id = $1
         ORDER BY created_at DESC
@@ -21,7 +21,7 @@ export class OrderRepository {
     const client = await pool.connect();
     try {
       const query = `
-        SELECT id, user_id as "userId", status, total, created_at as "createdAt"
+        SELECT id, user_id as "userId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
         FROM orders
         WHERE restaurant_id = $1
         ORDER BY created_at DESC
@@ -40,6 +40,18 @@ export class OrderRepository {
         SELECT 
           o.id, o.user_id, o.restaurant_id, o.status, 
           o.subtotal, o.delivery_fee, o.tax, o.discount, o.total, o.created_at, o.payment_method,
+          o.payment_status, o.inventory_status, o.merchant_accepted_at,
+          (
+            SELECT COALESCE(json_agg(ur.user_id), '[]'::json)
+            FROM user_restaurants ur
+            WHERE ur.restaurant_id = o.restaurant_id
+          ) as merchant_user_ids,
+          o.payment_status, o.inventory_status,
+          (
+            SELECT COALESCE(json_agg(ur.user_id), '[]'::json)
+            FROM user_restaurants ur
+            WHERE ur.restaurant_id = o.restaurant_id
+          ) as merchant_user_ids,
           (
             SELECT json_build_object(
               'id', d.id,
@@ -88,6 +100,13 @@ export class OrderRepository {
       return {
         id: row.id,
         userId: row.user_id,
+        customerId: row.user_id,
+        driverId: row.delivery?.driverId ?? null,
+        merchantUserIds: row.merchant_user_ids || [],
+        merchantAcceptedAt: row.merchant_accepted_at,
+        paymentStatus: row.payment_status,
+        inventoryStatus: row.inventory_status,
+        delivery: row.delivery || null,
         restaurantId: row.restaurant_id,
         status: row.status,
         subtotal: row.subtotal,
@@ -124,56 +143,32 @@ export class OrderRepository {
 
   async findByIdForUpdate(trx, orderId) {
     const result = await trx.query(
-      `SELECT id, status, is_payment_authorized, is_inventory_reserved, is_cancelled 
+      `SELECT id, status, total, payment_method, payment_status, inventory_status, merchant_accepted_at
        FROM orders WHERE id = $1 FOR UPDATE`,
       [orderId],
     );
     return result.rows[0] || null;
   }
 
-  async setPaymentAuthorized(trx, orderId) {
+  async markMerchantAccepted(trx, orderId) {
     await trx.query(
-      `UPDATE orders SET is_payment_authorized = true, updated_at = NOW() WHERE id = $1`,
+      `UPDATE orders SET merchant_accepted_at = COALESCE(merchant_accepted_at, NOW()), updated_at = NOW() WHERE id = $1`,
       [orderId],
     );
   }
 
-  async setInventoryReserved(trx, orderId) {
-    await trx.query(
-      `UPDATE orders SET is_inventory_reserved = true, updated_at = NOW() WHERE id = $1`,
-      [orderId],
-    );
-  }
-
-  async setCancelled(trx, orderId) {
-    await trx.query(`UPDATE orders SET is_cancelled = true, updated_at = NOW() WHERE id = $1`, [
+  async setFact(trx, orderId, column, value) {
+    if (!['payment_status', 'inventory_status'].includes(column)) throw new Error('bad column');
+    await trx.query(`UPDATE orders SET ${column} = $2, updated_at = NOW() WHERE id = $1`, [
       orderId,
+      value,
     ]);
-  }
-
-  /**
-   * Atomics state transition for Saga Evaluator.
-   * Returns true if this transaction was the one to successfully move to CONFIRMED.
-   */
-  async tryConfirmOrder(trx, orderId) {
-    const result = await trx.query(
-      `UPDATE orders 
-       SET status = 'CONFIRMED', updated_at = NOW()
-       WHERE id = $1 
-         AND status = 'PENDING'
-         AND is_payment_authorized = true
-         AND is_inventory_reserved = true
-         AND is_cancelled = false
-       RETURNING id`,
-      [orderId],
-    );
-    return result.rowCount === 1;
   }
 
   async getAllOrders({ status, page = 1, limit = 50 } = {}) {
     const offset = (page - 1) * limit;
     let query = `
-      SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, created_at as "createdAt", updated_at as "updatedAt"
+      SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt", updated_at as "updatedAt"
       FROM orders
     `;
     const params = [];
@@ -242,7 +237,7 @@ export class OrderRepository {
       `
       SELECT 
         (SELECT COUNT(*) FROM orders WHERE restaurant_id = $1) AS total_orders,
-        (SELECT COALESCE(SUM(total), 0) FROM orders WHERE restaurant_id = $1 AND status = 'COMPLETED') AS total_revenue
+        (SELECT COALESCE(SUM(total), 0) FROM orders WHERE restaurant_id = $1 AND status = 'DELIVERED') AS total_revenue
     `,
       [restaurantId],
     );
@@ -251,7 +246,7 @@ export class OrderRepository {
       `
       SELECT TO_CHAR(created_at, 'YYYY-MM-DD') as date, COALESCE(SUM(total), 0) as revenue
       FROM orders
-      WHERE restaurant_id = $1 AND status = 'COMPLETED' AND created_at >= NOW() - INTERVAL '30 days'
+      WHERE restaurant_id = $1 AND status = 'DELIVERED' AND created_at >= NOW() - INTERVAL '30 days'
       GROUP BY TO_CHAR(created_at, 'YYYY-MM-DD')
       ORDER BY date ASC
     `,
@@ -262,7 +257,7 @@ export class OrderRepository {
       `
       SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COALESCE(SUM(total), 0) as revenue
       FROM orders
-      WHERE restaurant_id = $1 AND status = 'COMPLETED' AND created_at >= NOW() - INTERVAL '12 months'
+      WHERE restaurant_id = $1 AND status = 'DELIVERED' AND created_at >= NOW() - INTERVAL '12 months'
       GROUP BY TO_CHAR(created_at, 'YYYY-MM')
       ORDER BY month ASC
     `,

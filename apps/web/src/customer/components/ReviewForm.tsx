@@ -6,12 +6,11 @@ import { Button } from '@foodiego/ui';
 import { toast } from 'sonner';
 
 interface ReviewFormProps {
-  restaurantId: string;
   orderId?: string;
   onSuccess?: () => void;
 }
 
-export function ReviewForm({ restaurantId, orderId, onSuccess }: ReviewFormProps) {
+export function ReviewForm({ orderId, onSuccess }: ReviewFormProps) {
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -38,7 +37,6 @@ export function ReviewForm({ restaurantId, orderId, onSuccess }: ReviewFormProps
     }
 
     createReviewMutation.mutate({
-      restaurantId,
       orderId,
       rating,
       comment,
@@ -46,7 +44,7 @@ export function ReviewForm({ restaurantId, orderId, onSuccess }: ReviewFormProps
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form data-testid="review-form" onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="block text-sm font-medium mb-2">Rating</label>
         <StarRating rating={rating} onRatingChange={setRating} readonly={false} size={24} />
@@ -57,6 +55,7 @@ export function ReviewForm({ restaurantId, orderId, onSuccess }: ReviewFormProps
         </label>
         <textarea
           id="comment"
+          data-testid="review-comment"
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           className="w-full p-2 border rounded text-black bg-white"
@@ -70,6 +69,7 @@ export function ReviewForm({ restaurantId, orderId, onSuccess }: ReviewFormProps
       </div>
       <Button
         type="submit"
+        data-testid="review-submit"
         disabled={createReviewMutation.isPending || rating === 0}
         className="w-full"
       >

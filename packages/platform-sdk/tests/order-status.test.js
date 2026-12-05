@@ -79,6 +79,19 @@ describe('@foodiego/platform-sdk unified 7-state machine (Option 1A, R1, R2)', (
     expect(updatedDbOrder.status).toBe(ORDER_STATES.ASSIGNED);
   });
 
+  test('merchant acceptance starts the driver search; merchant/customer/admin may cancel a CREATED order', () => {
+    const { CREATED, SEARCHING_DRIVER, CANCELLED } = ORDER_STATES;
+    for (const role of [ACTOR_ROLES.MERCHANT, ACTOR_ROLES.ADMIN, ACTOR_ROLES.SYSTEM]) {
+      expect(canTransition(CREATED, SEARCHING_DRIVER, role)).toBe(true);
+    }
+    expect(canTransition(CREATED, SEARCHING_DRIVER, ACTOR_ROLES.DRIVER)).toBe(false);
+    for (const role of [ACTOR_ROLES.CUSTOMER, ACTOR_ROLES.MERCHANT, ACTOR_ROLES.ADMIN]) {
+      expect(canTransition(CREATED, CANCELLED, role)).toBe(true);
+    }
+    // a merchant cannot cancel once a driver search has started
+    expect(canTransition(SEARCHING_DRIVER, CANCELLED, ACTOR_ROLES.MERCHANT)).toBe(false);
+  });
+
   test('R2: CREATED -> FAILED is allowed ONLY for SYSTEM', () => {
     expect(canTransition(ORDER_STATES.CREATED, ORDER_STATES.FAILED, ACTOR_ROLES.SYSTEM)).toBe(true);
     expect(canTransition(ORDER_STATES.CREATED, ORDER_STATES.FAILED, 'system')).toBe(true);

@@ -19,9 +19,20 @@ router.get(
   controller.getMerchantStats.bind(controller),
 );
 router.get('/:id', controller.getOrderDetail.bind(controller));
+router.post(
+  '/:id/merchant-accept',
+  authorize('merchant', 'admin'),
+  controller.merchantAccept.bind(controller),
+);
+router.post(
+  '/:id/merchant-reject',
+  authorize('merchant', 'admin'),
+  controller.merchantReject.bind(controller),
+);
+router.post('/:id/cancel', authorize('customer'), controller.cancelOrder.bind(controller));
 router.patch(
   '/:id/status',
-  authorize('merchant', 'admin'),
+  authorize('customer', 'merchant', 'admin'),
   controller.updateOrderStatus.bind(controller),
 );
 

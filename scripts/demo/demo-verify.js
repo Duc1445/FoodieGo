@@ -2,7 +2,8 @@ import pg from 'pg';
 
 const { Pool } = pg;
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgres://foodiego:foodiego123@localhost:5432/foodiego',
+  connectionString:
+    process.env.DATABASE_URL || 'postgres://foodiego:foodiego123@localhost:5432/foodiego',
 });
 
 async function verify() {
@@ -20,15 +21,20 @@ async function verify() {
 
   try {
     // 1. Basic Counts
-    const { rows: users } = await pool.query('SELECT role, COUNT(*) as count FROM users GROUP BY role');
-    let adminCount = 0, customerCount = 0, merchantCount = 0, driverCount = 0;
-    users.forEach(u => {
+    const { rows: users } = await pool.query(
+      'SELECT role, COUNT(*) as count FROM users GROUP BY role',
+    );
+    let adminCount = 0,
+      customerCount = 0,
+      merchantCount = 0,
+      driverCount = 0;
+    users.forEach((u) => {
       if (u.role === 'admin') adminCount = parseInt(u.count);
       if (u.role === 'customer') customerCount = parseInt(u.count);
       if (u.role === 'merchant') merchantCount = parseInt(u.count);
       if (u.role === 'driver') driverCount = parseInt(u.count);
     });
-    
+
     const totalUsers = adminCount + customerCount + merchantCount + driverCount;
     assert(totalUsers === 20, `Total Users = 20 (Actual: ${totalUsers})`);
     assert(adminCount === 1, `Admins = 1 (Actual: ${adminCount})`);
@@ -37,7 +43,10 @@ async function verify() {
     assert(driverCount === 3, `Drivers = 3 (Actual: ${driverCount})`);
 
     const { rows: restaurants } = await pool.query('SELECT COUNT(*) FROM restaurants');
-    assert(parseInt(restaurants[0].count) === 6, `Restaurants = 6 (Actual: ${restaurants[0].count})`);
+    assert(
+      parseInt(restaurants[0].count) === 6,
+      `Restaurants = 6 (Actual: ${restaurants[0].count})`,
+    );
 
     const { rows: menus } = await pool.query('SELECT COUNT(*) FROM menu_items');
     assert(parseInt(menus[0].count) >= 30, `Menu Items >= 30 (Actual: ${menus[0].count})`);
@@ -67,14 +76,21 @@ async function verify() {
     const { rows: driverDeliveries } = await pool.query(`
       SELECT driver_id, COUNT(*) FROM delivery WHERE status = 'delivered' GROUP BY driver_id
     `);
-    assert(driverDeliveries.length === 3, `All 3 drivers have completed deliveries (Actual drivers with completed: ${driverDeliveries.length})`);
+    assert(
+      driverDeliveries.length === 3,
+      `All 3 drivers have completed deliveries (Actual drivers with completed: ${driverDeliveries.length})`,
+    );
 
     // 5. Completed deliveries == completed orders
-    const { rows: completedOrders } = await pool.query(`SELECT COUNT(*) FROM orders WHERE status = 'COMPLETED'`);
-    const { rows: completedDeliveries } = await pool.query(`SELECT COUNT(*) FROM delivery WHERE status = 'delivered'`);
+    const { rows: completedOrders } = await pool.query(
+      `SELECT COUNT(*) FROM orders WHERE status = 'DELIVERED'`,
+    );
+    const { rows: completedDeliveries } = await pool.query(
+      `SELECT COUNT(*) FROM delivery WHERE status = 'delivered'`,
+    );
     assert(
       parseInt(completedOrders[0].count) === parseInt(completedDeliveries[0].count),
-      `Completed Deliveries (${completedDeliveries[0].count}) == Completed Orders (${completedOrders[0].count})`
+      `Completed Deliveries (${completedDeliveries[0].count}) == Completed Orders (${completedOrders[0].count})`,
     );
 
     // 6. All menu category_id valid
@@ -92,7 +108,6 @@ async function verify() {
       WHERE latitude < 15.9 OR latitude > 16.2 OR longitude < 107.8 OR longitude > 108.4
     `);
     assert(invalidLocs.length === 0, `All restaurants coordinates inside Da Nang bounds`);
-
   } catch (err) {
     console.error('Verification failed due to error:', err);
     hasError = true;

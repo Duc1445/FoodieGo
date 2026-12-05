@@ -133,11 +133,74 @@ export class OrderController {
     }
   }
 
+  async cancelOrder(req, res, next) {
+    try {
+      const result = await withSpan('OrderController.cancelOrder', async (span) => {
+        span.setAttribute('order.id', req.params.id);
+        return await orderService.cancelOrder(req.params.id, req.user.id);
+      });
+      return successResponse(res, result, 'Order cancelled');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async _assertRestaurantActor(req) {
+    const authorized = await this._getAuthorizedRestaurantIds(req);
+    const order = await orderService.getOrderDetail(req.params.id, null);
+    if (req.user.role !== 'admin' && !authorized.includes(order.restaurantId)) {
+      throw new AuthorizationError('Not authorized for this order');
+    }
+    return { role: req.user.role, actorId: req.user.id };
+  }
+
+  async merchantAccept(req, res, next) {
+    try {
+      const actor = await this._assertRestaurantActor(req);
+      const result = await orderService.merchantAccept(req.params.id, actor);
+      return successResponse(res, result, 'Order accepted by restaurant');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async merchantReject(req, res, next) {
+    try {
+      const actor = await this._assertRestaurantActor(req);
+      const result = await orderService.merchantReject(req.params.id, req.body?.reason, actor);
+      return successResponse(res, result, 'Order rejected by restaurant');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async updateOrderStatus(req, res, next) {
     try {
       const orderId = req.params.id;
       const newStatus = req.body.status;
       const role = req.user.role;
+
+      // Customers may only cancel their own order, and only before a driver is assigned.
+      if (role === 'customer') {
+        if (newStatus !== 'CANCELLED') {
+          throw new AuthorizationError('Forbidden: customers can only cancel an order');
+        }
+        const cancelled = await orderService.cancelOrder(orderId, req.user.id);
+        return successResponse(res, cancelled, 'Order cancelled');
+      }
+
+      // Merchants only act through accept / reject (they carry the payment/stock checks).
+      if (role === 'merchant') {
+        if (newStatus !== 'SEARCHING_DRIVER' && newStatus !== 'CANCELLED') {
+          throw new AuthorizationError(`Merchants cannot transition to ${newStatus}`);
+        }
+        const actor = await this._assertRestaurantActor(req);
+        const out =
+          newStatus === 'SEARCHING_DRIVER'
+            ? await orderService.merchantAccept(orderId, actor)
+            : await orderService.merchantReject(orderId, req.body?.reason, actor);
+        return successResponse(res, out, 'Order status updated successfully');
+      }
 
       // Authorize that the merchant owns the restaurant for this order
       const authorizedRestaurantIds = await this._getAuthorizedRestaurantIds(req);

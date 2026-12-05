@@ -2,6 +2,7 @@ import { IPaymentGateway } from '../../domain/interfaces/payment-gateway.interfa
 import crypto from 'crypto';
 import { logger } from '../../context.js';
 import { v4 as uuidv4 } from 'uuid';
+import { signWebhook } from '../../domain/webhook-signature.js';
 
 /**
  * Mock Gateway supporting deterministic scenarios based on amount.
@@ -43,7 +44,8 @@ export class MockGateway extends IPaymentGateway {
 
   async authorize(params) {
     const { paymentId, amount, currency, paymentMethod, idempotencyKey } = params;
-    const scenario = this._getScenario(amount);
+    // CARD_DECLINED: deterministic decline for QA / E2E (amount in VND has no cents)
+    const scenario = paymentMethod === 'CARD_DECLINED' ? 'FAIL' : this._getScenario(amount);
 
     logger.info({ paymentId, scenario }, 'MockGateway processing payment authorization');
 
@@ -89,7 +91,7 @@ export class MockGateway extends IPaymentGateway {
   async capture(params) {
     const { paymentId, gatewayTxId, amount } = params;
     logger.info({ paymentId, gatewayTxId, amount }, 'MockGateway processing capture');
-    
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     return {
       status: 'CAPTURED',
@@ -98,7 +100,10 @@ export class MockGateway extends IPaymentGateway {
 
   async refund(params) {
     const { paymentId, gatewayTxId, amount, idempotencyKey } = params;
-    logger.info({ paymentId, gatewayTxId, amount, idempotencyKey }, 'MockGateway processing refund');
+    logger.info(
+      { paymentId, gatewayTxId, amount, idempotencyKey },
+      'MockGateway processing refund',
+    );
 
     await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -140,8 +145,8 @@ export class MockGateway extends IPaymentGateway {
     // Raw body exactly as it will be transmitted over HTTP
     const rawBody = JSON.stringify(payloadObj);
 
-    // HMAC_SHA256(raw_body, gateway_secret)
-    const signature = crypto.createHmac('sha256', this.webhookSecret).update(rawBody).digest('hex');
+    // HMAC_SHA256(`${webhookId}.${timestamp}.${rawBody}`, gateway_secret)
+    const signature = signWebhook(rawBody, this.webhookSecret, timestamp, webhookId);
 
     return { rawBody, signature, timestamp, webhookId, payloadObj };
   }

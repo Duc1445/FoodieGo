@@ -14,6 +14,11 @@ vi.mock('../../../shared/services/order.api', () => ({
   },
 }));
 
+vi.mock('../../../shared/services/chat.api', async (orig) => ({
+  ...(await orig<typeof import('../../../shared/services/chat.api')>()),
+  ChatAPI: { getMessages: vi.fn().mockResolvedValue([]), sendMessage: vi.fn() },
+}));
+
 vi.mock('../../../shared/services/restaurant.api', () => ({
   RestaurantAPI: {
     getRestaurantById: vi.fn(),
@@ -67,7 +72,7 @@ describe('OrderDetailPage', () => {
       id: '12345678-bbbb-cccc-dddd-eeeeeeeeeeee',
       userId: 'u1',
       restaurantId: 'r1',
-      status: OrderStatus.PREPARING,
+      status: OrderStatus.ASSIGNED,
       subtotal: 2000,
       deliveryFee: 500,
       tax: 250,
@@ -133,12 +138,12 @@ describe('OrderDetailPage', () => {
     expect(screen.getByText("The order you're looking for doesn't exist.")).toBeInTheDocument();
   });
 
-  it('Timeline - tests PREPARING status logic', async () => {
+  it('Timeline - ASSIGNED status marks Driver Assigned active', async () => {
     const mockOrder = {
       id: '12345678-bbbb-cccc-dddd-eeeeeeeeeeee',
       userId: 'u1',
       restaurantId: 'r1',
-      status: OrderStatus.PREPARING, // Current status
+      status: OrderStatus.ASSIGNED, // Current status
       subtotal: 2000,
       deliveryFee: 500,
       tax: 250,
@@ -158,27 +163,19 @@ describe('OrderDetailPage', () => {
     
     await screen.findByText('Order #12345678');
     
-    // Check if "Order Placed" step is marked as completed
-    const placedEl = screen.getByText('Order Placed');
-    const placedStepContainer = placedEl.closest('[data-testid="timeline-step"]') || placedEl.parentElement;
-    expect(placedStepContainer).toBeTruthy();
-    
-    // Check if "Confirmed" is marked as completed  
-    const confirmedEl = screen.getByText(/Confirmed/);
-    const confirmedStepContainer = confirmedEl.closest('[data-testid="timeline-step"]') || confirmedEl.parentElement;
-    expect(confirmedStepContainer).toBeTruthy();
-    
-    // Check if "Preparing" is active (should have active styling)
-    const preparingEl = screen.getByText(/Preparing/);
-    const preparingStepContainer = preparingEl.closest('[data-testid="timeline-step"]') || preparingEl.parentElement;
-    // Verify that Preparing exists and is in the document
-    expect(preparingStepContainer).toBeTruthy();
-    expect(preparingEl).toBeInTheDocument();
-
-    // Check if "Ready" exists in the timeline
-    const readyEl = screen.getByText(/Ready/);
-    const readyStepContainer = readyEl.closest('[data-testid="timeline-step"]') || readyEl.parentElement;
-    expect(readyStepContainer).toBeTruthy();
+    const steps = screen.getAllByTestId('timeline-step');
+    expect(steps).toHaveLength(5);
+    expect(screen.getByText('Order Placed')).toBeInTheDocument();
+    const active = steps.filter((el) => el.getAttribute('data-active') === 'true');
+    expect(active).toHaveLength(1);
+    expect(active[0]).toHaveTextContent('Driver Assigned');
+    expect(screen.getByTestId('order-status-badge')).toHaveTextContent('ASSIGNED');
+    // no old statuses leak into the UI
+    expect(screen.queryByText(/MERCHANT_ACCEPTED|READY_FOR_PICKUP|PREPARING/)).toBeNull();
+    // cancel is not offered once a driver is assigned
+    expect(screen.queryByTestId('cancel-order-button')).toBeNull();
+    // chat panel is rendered
+    expect(screen.getByTestId('chat-input')).toBeInTheDocument();
   });
 
   it('Advance Status (DEV) button works and refreshes data', async () => {
@@ -217,8 +214,8 @@ describe('OrderDetailPage', () => {
     // Click it
     advanceBtn.click();
 
-    // Should call API to update status to next status: 'MERCHANT_ACCEPTED'
-    expect(OrderAPI.updateOrderStatus).toHaveBeenCalledWith('12345678-bbbb-cccc-dddd-eeeeeeeeeeee', OrderStatus.MERCHANT_ACCEPTED);
+    // Should call API to update status to next status: 'SEARCHING_DRIVER'
+    expect(OrderAPI.updateOrderStatus).toHaveBeenCalledWith('12345678-bbbb-cccc-dddd-eeeeeeeeeeee', OrderStatus.SEARCHING_DRIVER);
     
     vi.unstubAllEnvs();
   });

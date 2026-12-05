@@ -56,6 +56,25 @@ export class OrderCancelledConsumer extends EventConsumer {
   }
 }
 
+/** RefundPaymentCommand from the order saga: idempotent (refundPayment is a no-op once refunded/locked). */
+export class RefundPaymentCommandConsumer extends EventConsumer {
+  constructor(paymentService) {
+    super();
+    this.paymentService = paymentService;
+  }
+
+  getEventType() {
+    return 'RefundPaymentCommand';
+  }
+
+  async handle(event) {
+    const orderId = event.payload?.orderId || event.aggregateId;
+    const reason = event.payload?.reason;
+    logger.info({ orderId, reason }, 'Processing RefundPaymentCommand');
+    await this.paymentService.refundPayment(orderId, reason, event.payload?.traceId);
+  }
+}
+
 export async function startConsumers() {
   const paymentRepo = new PaymentRepository();
 
@@ -76,6 +95,7 @@ export async function startConsumers() {
 
   await rabbitMQ.registerConsumer(paymentRequestedConsumer, pool);
   await rabbitMQ.registerConsumer(orderCancelledConsumer, pool);
+  await rabbitMQ.registerConsumer(new RefundPaymentCommandConsumer(paymentService), pool);
 
   logger.info('Payment Event Consumers started successfully');
 }

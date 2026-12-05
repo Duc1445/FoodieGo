@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { logger, metrics } from '../context.js';
 import { withSpan, extractTraceContext, runWithContext } from '@foodiego/tracing';
+import { verifyWebhookSignature } from '../domain/webhook-signature.js';
 
 export class WebhookController {
   constructor(repository, secretMapping) {
@@ -8,6 +9,7 @@ export class WebhookController {
     this.secretMapping = secretMapping;
   }
 
+  /** 401 missing/forged/stale, 409 replayed webhook id, 200 accepted. No state change unless 200. */
   async handlePaymentWebhook(req, res) {
     const traceparentHeader = req.headers['traceparent'] || req.headers['x-trace-id'];
     let activeContext;
@@ -19,105 +21,75 @@ export class WebhookController {
       return await withSpan('Webhook', async (span) => {
         const startWebhook = process.hrtime.bigint();
         try {
-          const rawBody = req.body.toString('utf8');
+          const rawBody = Buffer.isBuffer(req.body)
+            ? req.body.toString('utf8')
+            : String(req.body ?? '');
           const signature = req.headers['x-signature'];
-          const timestampHeader = req.headers['x-timestamp'];
           const webhookId = req.headers['x-webhook-id'];
-
           span.setAttribute('webhook.id', webhookId || 'missing');
 
-          if (!signature || !timestampHeader || !webhookId) {
-            logger.warn('Missing required webhook headers');
-            span.setStatus({ code: 2, message: 'Missing headers' });
-            return res.status(403).send('Forbidden: Missing headers');
-          }
-
-          const timestamp = parseInt(timestampHeader, 10);
-          if (isNaN(timestamp)) {
-            span.setStatus({ code: 2, message: 'Invalid timestamp' });
-            return res.status(403).send('Forbidden: Invalid timestamp');
-          }
-
-          // 1. Timestamp Verification (Zero Trust)
-          const now = Math.floor(Date.now() / 1000);
-          if (Math.abs(now - timestamp) > 300) {
-            // 5 minutes drift allowed
-            metrics.increment('payment_signature_failed_total');
-            span.setStatus({ code: 2, message: 'Expired timestamp' });
-            return res.status(403).send('Forbidden: Expired timestamp');
-          }
-
-          // Resolve secret using kid
+          // Resolve secret using kid (key rotation); unknown kid -> default secret
           const kid = req.headers['x-key-id'] || req.headers['kid'];
-          let secretToUse = this.secretMapping[kid];
-          
-          if (!secretToUse) {
-            logger.warn({ kid }, 'Missing or unknown key ID, falling back to default secret');
-            secretToUse = this.secretMapping['default'];
+          const secretToUse = this.secretMapping[kid] || this.secretMapping['default'];
+
+          const verdict = await withSpan('Verify Signature', async () =>
+            verifyWebhookSignature(
+              { rawBody, signature, timestampSec: req.headers['x-timestamp'], webhookId },
+              secretToUse,
+            ),
+          );
+          if (!verdict.ok) {
+            logger.warn({ code: verdict.code, webhookId }, 'Webhook rejected');
+            metrics.increment('payment_signature_failed_total');
+            span.setStatus({ code: 2, message: verdict.code });
+            return res.status(verdict.status).json({ error: verdict.code });
           }
 
-          // 2. Signature Verification (Zero Trust)
-          await withSpan('Verify Signature', async (sigSpan) => {
-            const expectedSignature = crypto
-              .createHmac('sha256', secretToUse)
-              .update(rawBody)
-              .digest('hex');
-
-            if (signature !== expectedSignature) {
-              metrics.increment('payment_signature_failed_total');
-              sigSpan.setStatus({ code: 2, message: 'Invalid signature' });
-              return res.status(403).send('Forbidden: Invalid signature');
-            }
-            sigSpan.setStatus({ code: 1, message: 'OK' });
-          });
-
-          if (res.headersSent) return; // If rejected, headers are sent
-
-          // 3. Payload Extraction (for provider event ID mapping)
-          const payload = JSON.parse(rawBody);
-          const providerEventId = payload.id || webhookId; // Gateway's event ID
-
+          let payload;
+          try {
+            payload = JSON.parse(rawBody);
+          } catch {
+            return res.status(400).json({ error: 'INVALID_JSON' });
+          }
+          const providerEventId = payload.id || webhookId;
           const payloadHash = crypto.createHash('sha256').update(rawBody).digest('hex');
 
-          // 4. Persist to Inbox
-          return await withSpan('Inbox', async (persistSpan) => {
-            const isNew = await this.repository.persistWebhookInbox(
-              webhookId,
-              'MOCK_GATEWAY',
-              providerEventId,
-              signature,
-              payloadHash,
-              payload,
-              traceparentHeader,
-            );
+          // Persist to Inbox; the unique webhook id is the replay guard.
+          const isNew = await this.repository.persistWebhookInbox(
+            webhookId,
+            'MOCK_GATEWAY',
+            providerEventId,
+            signature,
+            payloadHash,
+            payload,
+            traceparentHeader,
+          );
+          if (!isNew) {
+            metrics.increment('payment_webhook_duplicate_total');
+            span.setStatus({ code: 1, message: 'Replayed webhook' });
+            return res.status(409).json({ error: 'REPLAYED_WEBHOOK' });
+          }
 
-            if (isNew) {
-              logger.info({ webhookId, providerEventId }, 'Webhook persisted to Inbox');
-              persistSpan.setAttribute('is_new', true);
-            } else {
-              logger.info({ webhookId }, 'Duplicate webhook skipped');
-              persistSpan.setAttribute('is_new', false);
-            }
-
-            // 5. Acknowledge Receipt
-            span.setStatus({ code: 1, message: 'OK' });
-            const endWebhook = process.hrtime.bigint();
-            metrics.observe('payment_webhook_processing_duration_seconds', Number(endWebhook - startWebhook) / 1e9);
-            return res.status(200).send('OK');
-          });
+          logger.info({ webhookId, providerEventId }, 'Webhook persisted to Inbox');
+          span.setStatus({ code: 1, message: 'OK' });
+          const endWebhook = process.hrtime.bigint();
+          metrics.observe(
+            'payment_webhook_processing_duration_seconds',
+            Number(endWebhook - startWebhook) / 1e9,
+          );
+          return res.status(200).json({ ok: true });
         } catch (err) {
           logger.error({ err }, 'Webhook controller failure');
           span.recordException(err);
           span.setStatus({ code: 2, message: err.message });
-          return res.status(500).send('Internal Server Error');
+          return res.status(500).json({ error: 'INTERNAL' });
         }
       });
     };
 
     if (activeContext) {
       return await runWithContext(activeContext, doWork);
-    } else {
-      return await doWork();
     }
+    return await doWork();
   }
 }

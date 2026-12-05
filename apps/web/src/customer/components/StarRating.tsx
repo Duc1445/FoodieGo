@@ -15,6 +15,8 @@ export function StarRating({ rating, readonly = true, onRatingChange, size = 20 
           key={star}
           type="button"
           disabled={readonly}
+          aria-label={`${star} star${star > 1 ? 's' : ''}`}
+          data-testid={`review-star-${star}`}
           onClick={() => !readonly && onRatingChange?.(star)}
           className={`${readonly ? 'cursor-default' : 'cursor-pointer hover:scale-110'} transition-transform`}
         >

@@ -7,16 +7,23 @@ import { seedUsers } from './seeders/user.seeder.js';
 import { seedRestaurants } from './seeders/restaurant.seeder.js';
 import { seedMenu } from './seeders/menu.seeder.js';
 import { seedOrders } from './seeders/order.seeder.js';
+import { seedInventoryStock } from './seeders/inventory.seeder.js';
 import { seedPayments } from './seeders/payment.seeder.js';
 import { seedDeliveries } from './seeders/delivery.seeder.js';
-import { seedAddresses, seedPromotions, seedSupportTickets, seedPromotionUsages } from './seeders/misc.seeder.js';
+import {
+  seedAddresses,
+  seedPromotions,
+  seedSupportTickets,
+  seedPromotionUsages,
+} from './seeders/misc.seeder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const { Pool } = pg;
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgres://foodiego:foodiego123@localhost:5432/foodiego',
+  connectionString:
+    process.env.DATABASE_URL || 'postgres://foodiego:foodiego123@localhost:5432/foodiego',
 });
 
 function loadJson(filename) {
@@ -27,7 +34,7 @@ function loadJson(filename) {
 async function runDemoSeed() {
   try {
     console.log('=== Starting Demo Seed ===');
-    
+
     // Load Data
     const usersData = loadJson('users.json');
     const addressesData = loadJson('addresses.json');
@@ -43,13 +50,16 @@ async function runDemoSeed() {
     let promoUsagesData = [];
     try {
       promoUsagesData = loadJson('promotion_usages.json');
-    } catch(e) {}
+    } catch {
+      // optional seed file
+    }
 
     // Execute in Dependency Order
     await seedUsers(pool, usersData);
     await seedAddresses(pool, addressesData);
     await seedRestaurants(pool, restaurantsData, userRestaurantsData);
     await seedMenu(pool, categoriesData, menuItemsData);
+    await seedInventoryStock(pool);
     await seedPromotions(pool, promotionsData);
     await seedOrders(pool, ordersData);
     await seedPayments(pool, paymentsData);

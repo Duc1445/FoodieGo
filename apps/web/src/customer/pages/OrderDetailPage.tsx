@@ -10,11 +10,16 @@ import { OrderTimeline } from '../components/OrderTimeline';
 import { ReviewForm } from '../components/ReviewForm';
 import { OrderStatus } from '@foodiego/platform-sdk/src/order-status';
 import { useState } from 'react';
+import { OrderChat } from '../../shared/components/OrderChat';
+import { getStatusColor, canCustomerCancel, customerStatusLabel } from '../../shared/order-status';
+import { useMutation } from '@tanstack/react-query';
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const {
     data: order,
@@ -37,10 +42,19 @@ export function OrderDetailPage() {
     staleTime: 1000 * 60 * 5
   });
 
-  const { data: existingReview } = useQuery({
+  const { data: existingReview, refetch: refetchReview } = useQuery({
     queryKey: ['review', 'order', id],
     queryFn: () => ReviewAPI.getReviewByOrderId(id!),
-    enabled: !!id && order?.status === 'COMPLETED',
+    enabled: !!id && order?.status === OrderStatus.DELIVERED,
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () => OrderAPI.updateOrderStatus(id!, OrderStatus.CANCELLED),
+    onSuccess: () => { setConfirmCancel(false); setCancelError(null); refetch(); },
+    onError: (err: any) => {
+      setCancelError(err.response?.data?.message || err.response?.data?.error || 'Cannot cancel this order');
+      if (err.response?.status === 409) { setConfirmCancel(false); refetch(); }
+    },
   });
 
   const isLoading = isLoadingOrder || isLoadingRestaurant;
@@ -102,19 +116,6 @@ export function OrderDetailPage() {
     );
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case OrderStatus.CREATED: return 'bg-yellow-500 hover:bg-yellow-600';
-      case OrderStatus.MERCHANT_ACCEPTED: return 'bg-blue-500 hover:bg-blue-600';
-      case OrderStatus.PREPARING: return 'bg-indigo-500 hover:bg-indigo-600';
-      case OrderStatus.READY_FOR_PICKUP: return 'bg-orange-500 hover:bg-orange-600';
-      case OrderStatus.DELIVERING: return 'bg-purple-500 hover:bg-purple-600';
-      case OrderStatus.COMPLETED: return 'bg-green-500 hover:bg-green-600';
-      case OrderStatus.CANCELLED: return 'bg-red-500 hover:bg-red-600';
-      default: return 'bg-gray-500 hover:bg-gray-600';
-    }
-  };
-
   return (
     <div className="container mx-auto p-4 max-w-5xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
@@ -123,7 +124,7 @@ export function OrderDetailPage() {
             <ArrowLeft className="w-4 h-4 mr-2" /> Orders
           </Button>
           <h1 className="text-2xl font-bold">Order #{order.id.slice(0, 8)}</h1>
-          <Badge className={`${getStatusColor(order.status)} text-white capitalize`}>
+          <Badge data-testid="order-status-badge" data-status={order.status} className={`${getStatusColor(order.status)} text-white capitalize`}>
             {order.status}
           </Badge>
           {import.meta.env.DEV && (
@@ -131,7 +132,7 @@ export function OrderDetailPage() {
               variant="outline"
               size="sm"
               onClick={async () => {
-                const statuses = [OrderStatus.CREATED, OrderStatus.MERCHANT_ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP, OrderStatus.DELIVERING, OrderStatus.COMPLETED];
+                const statuses = [OrderStatus.CREATED, OrderStatus.SEARCHING_DRIVER, OrderStatus.ASSIGNED, OrderStatus.PICKED_UP, OrderStatus.DELIVERED];
                 const currentIdx = statuses.indexOf(order.status as any);
                 if (currentIdx >= 0 && currentIdx < statuses.length - 1) {
                   const nextStatus = statuses[currentIdx + 1];
@@ -148,11 +149,32 @@ export function OrderDetailPage() {
               Advance Status (DEV)
             </Button>
           )}
+          {canCustomerCancel(order.status, order.merchantAcceptedAt) && (
+            confirmCancel ? (
+              <>
+                <Button data-testid="confirm-cancel-order" variant="destructive" size="sm" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()}>
+                  Yes, Cancel
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(false)}>Keep Order</Button>
+              </>
+            ) : (
+              <Button data-testid="cancel-order-button" variant="outline" size="sm" onClick={() => setConfirmCancel(true)}>
+                Cancel Order
+              </Button>
+            )
+          )}
         </div>
         <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isRefetching}>
           <RefreshCw className={`w-4 h-4 mr-2 ${isRefetching ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
+      </div>
+
+      {cancelError && (
+        <div data-testid="cancel-error" role="alert" className="text-sm rounded border border-red-300 bg-red-50 text-red-700 p-2">{cancelError}</div>
+      )}
+      <div data-testid="order-status-label" className="text-sm text-muted-foreground">
+        {customerStatusLabel(order.status, order.paymentStatus)}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -235,8 +257,8 @@ export function OrderDetailPage() {
         </div>
 
         {/* Timeline Component */}
-        <div>
-          <Card className="sticky top-24">
+        <div className="space-y-6">
+          <Card>
             <CardHeader>
               <CardTitle>Order Tracking</CardTitle>
             </CardHeader>
@@ -244,11 +266,12 @@ export function OrderDetailPage() {
               <OrderTimeline currentStatus={order.status} />
             </CardContent>
           </Card>
+          <OrderChat orderId={order.id} />
         </div>
 
-        {/* Review Section - Only show for completed orders */}
-        {order.status === 'COMPLETED' && !existingReview && (
-          <div className="mt-6">
+        {/* Review Section - Only show for delivered orders */}
+        {order.status === OrderStatus.DELIVERED && !existingReview && (
+          <div className="mt-6" data-testid="review-section">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -259,12 +282,11 @@ export function OrderDetailPage() {
               <CardContent>
                 {showReviewForm ? (
                   <ReviewForm
-                    restaurantId={order.restaurantId}
                     orderId={order.id}
-                    onSuccess={() => setShowReviewForm(false)}
+                    onSuccess={() => { setShowReviewForm(false); refetchReview(); }}
                   />
                 ) : (
-                  <Button onClick={() => setShowReviewForm(true)} className="w-full">
+                  <Button data-testid="write-review-button" onClick={() => setShowReviewForm(true)} className="w-full">
                     Write a Review
                   </Button>
                 )}
@@ -275,7 +297,7 @@ export function OrderDetailPage() {
 
         {/* Existing Review Display */}
         {existingReview && (
-          <div className="mt-6">
+          <div className="mt-6" data-testid="existing-review">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

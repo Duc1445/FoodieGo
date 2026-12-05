@@ -3,22 +3,21 @@ import { CheckCircle2, Circle, XCircle } from 'lucide-react';
 import { OrderStatus } from '@foodiego/platform-sdk/src/order-status';
 
 const TIMELINE_STEPS = [
-  { status: OrderStatus.PENDING, label: 'Order Placed' },
-  { status: OrderStatus.MERCHANT_ACCEPTED, label: 'Confirmed (Merchant Accepted)' },
-  { status: OrderStatus.PREPARING, label: 'Preparing' },
-  { status: OrderStatus.READY_FOR_PICKUP, label: 'Ready for Pickup' },
-  { status: OrderStatus.DRIVER_ACCEPTED, label: 'Driver Assigned' },
+  { status: OrderStatus.CREATED, label: 'Order Placed' },
+  { status: OrderStatus.SEARCHING_DRIVER, label: 'Searching for Driver' },
+  { status: OrderStatus.ASSIGNED, label: 'Driver Assigned' },
   { status: OrderStatus.PICKED_UP, label: 'Picked Up' },
-  { status: OrderStatus.DELIVERING, label: 'Delivering' },
-  { status: OrderStatus.COMPLETED, label: 'Delivered (Completed)' },
+  { status: OrderStatus.DELIVERED, label: 'Delivered' },
 ];
 
 export function OrderTimeline({ currentStatus }: { currentStatus: string }) {
-  if (currentStatus === OrderStatus.CANCELLED) {
+  if (currentStatus === OrderStatus.CANCELLED || currentStatus === OrderStatus.FAILED) {
     return (
-      <div className="flex items-center space-x-3 text-red-500 p-4 bg-red-50 rounded-lg border border-red-100">
+      <div data-testid="timeline-terminal" className="flex items-center space-x-3 text-red-500 p-4 bg-red-50 rounded-lg border border-red-100">
         <XCircle className="w-6 h-6" />
-        <span className="font-semibold">This order has been cancelled</span>
+        <span className="font-semibold">
+          {currentStatus === OrderStatus.CANCELLED ? 'This order has been cancelled' : 'This order has failed'}
+        </span>
       </div>
     );
   }
@@ -35,7 +34,7 @@ export function OrderTimeline({ currentStatus }: { currentStatus: string }) {
           const isActive = index === activeIndex;
 
           return (
-            <div key={step.status} className="flex items-center space-x-4">
+            <div key={step.status} data-testid="timeline-step" data-active={isActive} className="flex items-center space-x-4">
               <div className="relative z-10 flex items-center justify-center bg-white">
                 {isCompleted ? (
                   <CheckCircle2 className="w-8 h-8 text-green-500 bg-white" />

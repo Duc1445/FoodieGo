@@ -16,11 +16,11 @@ export function DriverAvailableOrdersPage() {
     refetchInterval: 15000,
   });
 
-  // Also fetch orders with READY_FOR_PICKUP status that don't have a delivery yet
+  // Also fetch orders still SEARCHING_DRIVER that don't have a delivery yet
   const { data: readyOrders } = useQuery({
     queryKey: ['orders', 'ready-for-pickup'],
     queryFn: async () => {
-      const res = await fetch(`${import.meta.env.VITE_GATEWAY_URL}/orders?status=READY_FOR_PICKUP`, {
+      const res = await fetch(`${import.meta.env.VITE_GATEWAY_URL}/orders?status=SEARCHING_DRIVER`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('driver_token')}`,
         },
@@ -94,7 +94,7 @@ export function DriverAvailableOrdersPage() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-semibold text-lg">Order #{order.orderId.slice(0, 8)}</span>
                       <Badge variant={order.type === 'delivery' ? 'default' : 'secondary'}>
-                        {order.type === 'delivery' ? 'Delivery' : 'Ready for Pickup'}
+                        {order.type === 'delivery' ? 'Delivery' : 'Searching Driver'}
                       </Badge>
                     </div>
                     <div className="text-sm text-muted-foreground flex items-center gap-4">
@@ -108,6 +108,7 @@ export function DriverAvailableOrdersPage() {
                   </div>
                   {order.type === 'delivery' ? (
                     <Button
+                      data-testid="driver-accept-button"
                       onClick={() => acceptDeliveryMutation.mutate(order.id)}
                       disabled={acceptDeliveryMutation.isPending}
                       size="lg"

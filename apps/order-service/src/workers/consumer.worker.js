@@ -1,142 +1,105 @@
 import { EventConsumer, RabbitMQAdapter } from '@foodiego/rabbit';
-import { CheckoutRepository } from '../modules/checkout/repositories/checkout.repository.js';
 import { OrderService } from '../modules/order/services/order.service.js';
-import { OrderStatus } from '../modules/checkout/state/order.state.js';
 import { logger } from '../config/logger.js';
 import pool from '../config/database.js';
 
-class InventoryReservedConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
+/**
+ * Saga participants. Queue name = foodiego.queue.<class name>, so every class is distinct.
+ * Idempotency: inbox (event_id, consumer) + business idempotency inside OrderService.
+ */
+class SagaConsumer extends EventConsumer {
+  constructor(orderService) {
     super();
-    this.checkoutRepo = checkoutRepo;
     this.orderService = orderService;
   }
 
+  async handle(event, trx) {
+    logger.info({ orderId: event.payload?.orderId, eventType: this.getEventType() }, 'Saga event');
+    await this.run(event, trx);
+  }
+}
+
+export class InventoryReservedConsumer extends SagaConsumer {
   getEventType() {
     return 'InventoryReserved';
   }
-
-  async handle(event, trx) {
-    logger.info({ orderId: event.payload.orderId }, 'Processing InventoryReserved');
-    await this.orderService.processInventoryReserved(event, trx);
+  run(e, trx) {
+    return this.orderService.processInventoryReserved(e, trx);
   }
 }
 
-class InventoryReservationFailedConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
-    super();
-    this.checkoutRepo = checkoutRepo;
-    this.orderService = orderService;
-  }
-
+export class InventoryReservationFailedConsumer extends SagaConsumer {
   getEventType() {
     return 'InventoryReservationFailed';
   }
-
-  async handle(event, trx) {
-    logger.info(
-      { orderId: event.payload.orderId, reason: event.payload.reason },
-      'Processing InventoryReservationFailed',
-    );
-    await this.orderService.processFailure(event, trx, 'InventoryFailed');
+  run(e, trx) {
+    return this.orderService.processFailure(e, trx, 'InventoryFailed');
   }
 }
 
-class PaymentAuthorizedConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
-    super();
-    this.checkoutRepo = checkoutRepo;
-    this.orderService = orderService;
+export class ReservationFailedConsumer extends SagaConsumer {
+  getEventType() {
+    return 'ReservationFailed';
   }
+  run(e, trx) {
+    return this.orderService.processFailure(e, trx, 'InventoryFailed');
+  }
+}
 
+export class InventoryReleasedConsumer extends SagaConsumer {
+  getEventType() {
+    return 'InventoryReleased';
+  }
+  run(e, trx) {
+    return this.orderService.processInventoryReleased(e, trx);
+  }
+}
+
+export class PaymentAuthorizedConsumer extends SagaConsumer {
   getEventType() {
     return 'PaymentAuthorized';
   }
-
-  async handle(event, trx) {
-    const { orderId } = event.payload;
-    logger.info({ orderId }, 'Processing PaymentAuthorized');
-    await this.orderService.processPaymentAuthorized(event, trx);
+  run(e, trx) {
+    return this.orderService.processPaymentAuthorized(e, trx);
   }
 }
 
-class PaymentFailedConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
-    super();
-    this.checkoutRepo = checkoutRepo;
-    this.orderService = orderService;
-  }
-
+export class PaymentFailedConsumer extends SagaConsumer {
   getEventType() {
     return 'PaymentFailed';
   }
-
-  async handle(event, trx) {
-    const { orderId, reason } = event.payload;
-    logger.info({ orderId, reason }, 'Processing PaymentFailed');
-    await this.orderService.processFailure(event, trx, 'PaymentFailed');
+  run(e, trx) {
+    return this.orderService.processFailure(e, trx, 'PaymentFailed');
   }
 }
 
-class RestaurantRejectedConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
-    super();
-    this.checkoutRepo = checkoutRepo;
-    this.orderService = orderService;
-  }
-
+export class PaymentRefundedConsumer extends SagaConsumer {
   getEventType() {
-    return 'RestaurantRejected';
+    return 'PaymentRefunded';
   }
-
-  async handle(event, trx) {
-    const { orderId, reason } = event.payload;
-    logger.info({ orderId, reason }, 'Processing RestaurantRejected');
-    await this.orderService.processFailure(event, trx, 'RestaurantRejected');
-  }
-}
-
-class InventoryExpiredConsumer extends EventConsumer {
-  constructor(checkoutRepo, orderService) {
-    super();
-    this.checkoutRepo = checkoutRepo;
-    this.orderService = orderService;
-  }
-
-  getEventType() {
-    return 'InventoryExpired';
-  }
-
-  async handle(event, trx) {
-    const { orderId, reason } = event.payload;
-    logger.info({ orderId, reason }, 'Processing InventoryExpired');
-    await this.orderService.processFailure(event, trx, 'InventoryExpired');
+  run(e, trx) {
+    return this.orderService.processPaymentRefunded(e, trx);
   }
 }
 
 export async function startConsumers() {
-  const checkoutRepo = new CheckoutRepository();
   const orderService = new OrderService();
-
   const rabbitMQ = new RabbitMQAdapter(
     process.env.RABBITMQ_URL || 'amqp://guest:guest@localhost:5672',
   );
 
-  const reservedConsumer = new InventoryReservedConsumer(checkoutRepo, orderService);
-  const failedConsumer = new InventoryReservationFailedConsumer(checkoutRepo, orderService);
-  const paymentAuthorizedConsumer = new PaymentAuthorizedConsumer(checkoutRepo, orderService);
-  const paymentFailedConsumer = new PaymentFailedConsumer(checkoutRepo, orderService);
-  const restaurantRejectedConsumer = new RestaurantRejectedConsumer(checkoutRepo, orderService);
-  const inventoryExpiredConsumer = new InventoryExpiredConsumer(checkoutRepo, orderService);
-
   try {
-    await rabbitMQ.registerConsumer(reservedConsumer, pool);
-    await rabbitMQ.registerConsumer(failedConsumer, pool);
-    await rabbitMQ.registerConsumer(paymentAuthorizedConsumer, pool);
-    await rabbitMQ.registerConsumer(paymentFailedConsumer, pool);
-    await rabbitMQ.registerConsumer(restaurantRejectedConsumer, pool);
-    await rabbitMQ.registerConsumer(inventoryExpiredConsumer, pool);
-
+    for (const C of [
+      InventoryReservedConsumer,
+      InventoryReservationFailedConsumer,
+      ReservationFailedConsumer,
+      InventoryReleasedConsumer,
+      PaymentAuthorizedConsumer,
+      PaymentFailedConsumer,
+      PaymentRefundedConsumer,
+    ]) {
+      await rabbitMQ.registerConsumer(new C(orderService), pool);
+    }
     logger.info('Event Consumers started successfully');
   } catch (err) {
     logger.warn('Failed to start Event Consumers (RabbitMQ might be down).', err.message);

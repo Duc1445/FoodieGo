@@ -122,7 +122,7 @@ export class CheckoutRepository {
           outboxEvent.eventType,
           'Order', // aggregateType
           orderId, // aggregateId
-          outboxEvent.payload,
+          { orderId, ...outboxEvent.payload },
           outboxEvent.correlationId || orderId,
           outboxEvent.payload.traceId, // traceId
         );

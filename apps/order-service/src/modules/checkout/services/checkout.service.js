@@ -2,7 +2,7 @@ import { CheckoutRepository } from '../repositories/checkout.repository.js';
 import { CartService } from '../../cart/services/cart.service.js';
 import { RestaurantGateway } from '../../cart/gateways/restaurant.gateway.js';
 import { PricingService } from '../../pricing/pricing.service.js';
-import { OrderStateMachine, OrderStatus } from '../state/order.state.js';
+import { OrderStatus } from '../state/order.state.js';
 import { ValidationError, ConflictError } from '@foodiego/core';
 import promotionService from '../../../services/promotion.service.js';
 
@@ -88,9 +88,8 @@ export class CheckoutService {
       payload._validatedPromotions = validation.promotions;
     }
 
-    // 6. Determine initial order status
-    // All orders start as PENDING and await Merchant Acceptance.
-    const initialStatus = OrderStatus.PENDING;
+    // 6. Every order starts CREATED; the saga (inventory -> payment) moves it to SEARCHING_DRIVER.
+    const initialStatus = OrderStatus.CREATED;
 
     const orderData = {
       userId,
@@ -112,15 +111,14 @@ export class CheckoutService {
       orderData,
       orderItemsSnapshot,
       {
-        eventType: 'OrderPendingReservation',
+        eventType: 'ReserveInventoryCommand',
         payload: {
           restaurantId: cart.restaurant_id,
           items: orderItemsSnapshot.map((item) => ({
-            menuItemId: item.menuItemId,
-            quantity: item.quantity,
+            sku: item.menuItemId,
+            qty: item.quantity,
           })),
         },
-        correlationId: idempotencyKey, // Using idempotency key as initial correlation ID
       },
       payload,
     );

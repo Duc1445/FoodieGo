@@ -163,6 +163,7 @@ services:
       RESTAURANT_SERVICE_URL: http://restaurant-service:3002
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
       SERVICE_NAME: order-service
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
     ports:
       - '3003:3003'
@@ -251,6 +252,35 @@ services:
       retries: 3
 
   # ─────────────────────────────────────────────
+  # CHAT & REVIEW SERVICE
+  # ─────────────────────────────────────────────
+  chat-review-service:
+    build:
+      context: .
+      dockerfile: ./apps/chat-review-service/Dockerfile
+    container_name: foodiego-chat-review-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3006
+      DATABASE_URL: postgresql://${POSTGRES_USER:-foodiego}:${POSTGRES_PASSWORD:-foodiego123}@postgres:5432/${POSTGRES_DB:-foodiego}
+      ORDER_SERVICE_URL: http://order-service:3003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
+      SERVICE_NAME: chat-review-service
+    ports:
+      - '3006:3006'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - foodiego-net
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3006/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────────────────────────────────────
   # API GATEWAY
   # ─────────────────────────────────────────────
   gateway:
@@ -267,6 +297,9 @@ services:
       RESTAURANT_SERVICE_URL: http://restaurant-service:3002
       ORDER_SERVICE_URL: http://order-service:3003
       PAYMENT_SERVICE_URL: http://payment-service:3005
+      CHAT_REVIEW_URL: http://chat-review-service:3006
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
       SERVICE_NAME: gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
     ports:

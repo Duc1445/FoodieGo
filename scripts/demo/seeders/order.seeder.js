@@ -2,6 +2,9 @@ import { OrderMapper, OrderItemMapper } from '../mappers/order.mapper.js';
 
 export async function seedOrders(pool, data) {
   console.log('[Demo] Seeding Orders...');
+  // Orders past CREATED already carry an authorized payment and a reserved stock (saga facts).
+  const pastCreated = (o) =>
+    o.status !== 'CREATED' && o.status !== 'CANCELLED' && o.status !== 'FAILED';
   for (const order of data) {
     const values = OrderMapper.toDb(order);
     await pool.query(
@@ -12,8 +15,14 @@ export async function seedOrders(pool, data) {
          subtotal = EXCLUDED.subtotal,
          delivery_fee = EXCLUDED.delivery_fee,
          total = EXCLUDED.total`,
-      values
+      values,
     );
+    if (pastCreated(order)) {
+      await pool.query(
+        `UPDATE orders SET payment_status = 'AUTHORIZED', inventory_status = 'RESERVED' WHERE id = $1`,
+        [order.id],
+      );
+    }
 
     if (order.items) {
       for (const item of order.items) {
@@ -25,7 +34,7 @@ export async function seedOrders(pool, data) {
              quantity = EXCLUDED.quantity,
              item_name = EXCLUDED.item_name,
              item_price = EXCLUDED.item_price`,
-          itemValues
+          itemValues,
         );
       }
     }

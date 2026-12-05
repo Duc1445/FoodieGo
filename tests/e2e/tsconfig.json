@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "typeRoots": ["../../apps/web/node_modules/@types"],
+    "types": ["node"],
+    "paths": {
+      "@playwright/test": ["../../apps/web/node_modules/@playwright/test"],
+      "playwright/test": ["../../apps/web/node_modules/@playwright/test/node_modules/playwright/test"]
+    },
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["playwright.config.ts", "browser/**/*.ts"]
+}

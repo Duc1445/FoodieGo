@@ -356,7 +356,7 @@ const deliveries = [];
 const payments = [];
 const promoUsages = [];
 
-const statuses = ['CREATED', 'PAID', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERING', 'COMPLETED'];
+// v2 order machine (7 states): CREATED -> SEARCHING_DRIVER -> ASSIGNED -> PICKED_UP -> DELIVERED / CANCELLED / FAILED
 
 for (let i = 1; i <= numOrders; i++) {
   const customerIdx = ((i - 1) % numCustomers) + 1; // 1 to 10
@@ -364,19 +364,15 @@ for (let i = 1; i <= numOrders; i++) {
 
   // Distribute statuses logically
   // Orders 1-10 are CREATED
-  // Orders 11-20 are PAID
-  // Orders 21-30 are CONFIRMED
-  // Orders 31-40 are PREPARING
-  // Orders 41-50 are READY
-  // Orders 51-60 are DELIVERING
-  // Orders 61-100 are COMPLETED
-  let status = 'COMPLETED';
+  // Orders 11-20 are SEARCHING_DRIVER (delivery waiting, no driver)
+  // Orders 21-40 are ASSIGNED (delivery accepted)
+  // Orders 41-60 are PICKED_UP (delivery delivering)
+  // Orders 61-100 are DELIVERED
+  let status = 'DELIVERED';
   if (i <= 10) status = 'CREATED';
-  else if (i <= 20) status = 'PAID';
-  else if (i <= 30) status = 'CONFIRMED';
-  else if (i <= 40) status = 'PREPARING';
-  else if (i <= 50) status = 'READY';
-  else if (i <= 60) status = 'DELIVERING';
+  else if (i <= 20) status = 'SEARCHING_DRIVER';
+  else if (i <= 40) status = 'ASSIGNED';
+  else if (i <= 60) status = 'PICKED_UP';
 
   const orderId = generateId('7777', i);
   const restaurantId = generateId('4444', restaurantIdx);
@@ -440,13 +436,19 @@ for (let i = 1; i <= numOrders; i++) {
   }
 
   // Delivery
-  if (status === 'DELIVERING' || status === 'COMPLETED') {
+  const deliveryStatusByOrder = {
+    SEARCHING_DRIVER: 'waiting',
+    ASSIGNED: 'accepted',
+    PICKED_UP: 'delivering',
+    DELIVERED: 'delivered',
+  };
+  if (deliveryStatusByOrder[status]) {
     const driverIdx = ((i - 1) % numDrivers) + 1; // 1 to 3
     deliveries.push({
       id: generateId('9999', i),
       order_id: orderId,
-      driver_id: generateId('3333', driverIdx),
-      status: status === 'COMPLETED' ? 'delivered' : 'delivering',
+      driver_id: status === 'SEARCHING_DRIVER' ? null : generateId('3333', driverIdx),
+      status: deliveryStatusByOrder[status],
       created_at: new Date(Date.now() - i * 3600000).toISOString(),
     });
   }

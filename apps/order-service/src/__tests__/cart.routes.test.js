@@ -10,6 +10,7 @@ jest.unstable_mockModule('../config/database.js', () => {
   };
 });
 
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 const pool = (await import('../config/database.js')).default;
 
 jest.unstable_mockModule('../config/redis.js', () => {
@@ -52,6 +53,7 @@ describe('Cart Routes', () => {
   const token = jwt.sign(
     { id: '123e4567-e89b-12d3-a456-426614174001', role: 'customer' },
     'fallback_secret',
+    { expiresIn: '1h' },
   );
   const foodId = '123e4567-e89b-12d3-a456-426614174002';
 

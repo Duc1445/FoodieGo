@@ -18,7 +18,6 @@ export interface ReviewStats {
 }
 
 export interface CreateReviewDto {
-  restaurantId: string;
   orderId?: string;
   rating: number;
   comment?: string;

@@ -1,3 +1,4 @@
+import { getStatusColor } from '../../shared/order-status';
 import { useQuery } from '@tanstack/react-query';
 import { OrderAPI, OrderSummary } from '../../shared/services/order.api';
 import { RestaurantAPI } from '../../shared/services/restaurant.api';
@@ -14,21 +15,6 @@ const OrderCard = ({ order }: { order: OrderSummary }) => {
     staleTime: 1000 * 60 * 5,
   });
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING': return 'bg-yellow-500 hover:bg-yellow-600';
-      case 'MERCHANT_ACCEPTED': return 'bg-blue-500 hover:bg-blue-600';
-      case 'PREPARING': return 'bg-indigo-500 hover:bg-indigo-600';
-      case 'READY_FOR_PICKUP': return 'bg-teal-500 hover:bg-teal-600';
-      case 'DRIVER_ACCEPTED': return 'bg-cyan-500 hover:bg-cyan-600';
-      case 'PICKED_UP': return 'bg-blue-600 hover:bg-blue-700';
-      case 'DELIVERING': return 'bg-purple-500 hover:bg-purple-600';
-      case 'COMPLETED': return 'bg-green-500 hover:bg-green-600';
-      case 'CANCELLED': return 'bg-red-500 hover:bg-red-600';
-      case 'EXPIRED': return 'bg-gray-500 hover:bg-gray-600';
-      default: return 'bg-gray-500 hover:bg-gray-600';
-    }
-  };
 
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -36,7 +22,7 @@ const OrderCard = ({ order }: { order: OrderSummary }) => {
         <CardTitle className="text-sm font-medium">
           Order #{order.id.slice(0, 8)}
         </CardTitle>
-        <Badge className={`${getStatusColor(order.status)} text-white capitalize`}>
+        <Badge data-testid="order-status-badge" className={`${getStatusColor(order.status)} text-white capitalize`}>
           {order.status}
         </Badge>
       </CardHeader>

@@ -21,6 +21,7 @@ export interface OrderDetail {
   createdAt: string;
   items: OrderItem[];
   paymentMethod?: string;
+  paymentStatus?: string;
   promotions?: { code: string; type: string; value: number; amount: number }[];
   delivery?: { driverId?: string; name?: string; phone?: string; vehicleInfo?: string; status?: string };
   customerName?: string;
@@ -55,6 +56,16 @@ export const OrderAPI = {
 
   updateOrderStatus: async (orderId: string, status: string): Promise<OrderDetail> => {
     const res = await api.patch<{ success: boolean; data: OrderDetail }>(`/orders/${orderId}/status`, { status });
+    return res.data.data;
+  },
+
+  merchantReject: async (orderId: string): Promise<OrderDetail> => {
+    const res = await api.post<{ success: boolean; data: OrderDetail }>(`/orders/${orderId}/merchant-reject`);
+    return res.data.data;
+  },
+
+  merchantAccept: async (orderId: string): Promise<OrderDetail> => {
+    const res = await api.post<{ success: boolean; data: OrderDetail }>(`/orders/${orderId}/merchant-accept`);
     return res.data.data;
   }
 };

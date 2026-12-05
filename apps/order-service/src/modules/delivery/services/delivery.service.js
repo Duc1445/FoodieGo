@@ -1,42 +1,62 @@
 import * as deliveryRepository from '../repositories/delivery.repository.js';
 import { OrderService } from '../../order/services/order.service.js';
+import { OrderStatus } from '../../checkout/state/order.state.js';
+import { ConflictError } from '@foodiego/core';
+import { logger } from '../../../config/logger.js';
+import { incDeliverySyncFailure } from '../../../config/metrics.js';
 
 const orderService = new OrderService();
+
+/**
+ * R9: move the order to `target`; a failure is logged, counted and re-thrown
+ * (never swallowed), so the driver's request fails instead of silently diverging.
+ * `idempotent` lets a replay on an order already at `target` pass.
+ */
+async function syncOrder(orderId, target, context, idempotent = true) {
+  try {
+    if (idempotent) {
+      const order = await orderService.getOrderDetail(orderId, null);
+      if (order.status === target) return;
+    }
+    await orderService.changeOrderStatus(orderId, target, context);
+  } catch (err) {
+    logger.error({ err, orderId, target }, 'Order status sync failed for delivery transition');
+    incDeliverySyncFailure(target);
+    throw err;
+  }
+}
 
 export const findByOrderId = async (orderId) => {
   return await deliveryRepository.findByOrderId(orderId);
 };
 
 export const assignDriver = async (deliveryId, driverId) => {
+  const current = await deliveryRepository.findById(deliveryId);
+  if (!current) return null;
+  if (current.status !== 'waiting') throw new ConflictError('Delivery already taken');
+  await syncOrder(
+    current.order_id,
+    OrderStatus.ASSIGNED,
+    { role: 'driver', actorId: driverId, actionType: 'DRIVER_ACCEPT' },
+    false,
+  );
   const delivery = await deliveryRepository.assignDriver(deliveryId, driverId);
-  if (delivery && delivery.order_id) {
-    await orderService
-      .changeOrderStatus(delivery.order_id, 'DRIVER_ACCEPTED', {})
-      .catch(console.error);
-  }
+  if (!delivery) throw new ConflictError('Delivery already taken');
   return delivery;
 };
 
+const ORDER_TARGET = {
+  picked_up: OrderStatus.PICKED_UP,
+  delivering: OrderStatus.PICKED_UP,
+  delivered: OrderStatus.DELIVERED,
+};
+
 export const updateStatus = async (deliveryId, status, context = {}) => {
-  const delivery = await deliveryRepository.updateStatus(deliveryId, status);
-  if (delivery && delivery.order_id) {
-    if (status === 'delivering') {
-      // DB delivery only has 'delivering', but order state machine requires
-      // DRIVER_ACCEPTED → PICKED_UP → DELIVERING (two steps)
-      // Chain both transitions so timeline shows correctly
-      await orderService
-        .changeOrderStatus(delivery.order_id, 'PICKED_UP', context)
-        .catch(console.error);
-      await orderService
-        .changeOrderStatus(delivery.order_id, 'DELIVERING', context)
-        .catch(console.error);
-    } else if (status === 'delivered') {
-      await orderService
-        .changeOrderStatus(delivery.order_id, 'COMPLETED', context)
-        .catch(console.error);
-    }
-  }
-  return delivery;
+  const current = await deliveryRepository.findById(deliveryId);
+  if (!current) return null;
+  const target = ORDER_TARGET[status];
+  if (target) await syncOrder(current.order_id, target, { ...context, role: 'driver' });
+  return await deliveryRepository.updateStatus(deliveryId, status);
 };
 
 export const listDeliveries = async ({

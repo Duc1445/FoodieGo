@@ -24,6 +24,7 @@
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
     "@foodiego/core": "workspace:*",
+    "@foodiego/shared-auth": "workspace:*",
     "@foodiego/tracing": "workspace:*",
     "@foodiego/logging": "workspace:*",
     "@foodiego/metrics": "workspace:*"

@@ -13,6 +13,7 @@ import deliveryRoutes from './modules/delivery/routes/delivery.routes.js';
 import promotionRoutes from './routes/promotion.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import supportRoutes from './modules/support/support.routes.js';
+import { createInternalRouter } from './routes/internal.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -39,6 +40,7 @@ const ordersRouter = express.Router();
 ordersRouter.use('/', checkoutRoutes);
 ordersRouter.use('/', orderRoutes);
 
+app.use('/internal', createInternalRouter());
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/delivery', deliveryRoutes);
@@ -51,7 +53,9 @@ app.use((err, req, res, _next) => {
   if (process.env.NODE_ENV !== 'test') {
     req.log?.error({ err }, 'Unhandled error');
   }
-  res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  res
+    .status(err.statusCode || 500)
+    .json({ success: false, message: err.message, ...(err.code ? { code: err.code } : {}) });
 });
 
 // ─── Start ──────────────────────────────────────────────────────────────────

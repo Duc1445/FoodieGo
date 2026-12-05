@@ -1,46 +1,56 @@
 import { OrderStateMachine, OrderStatus } from '../modules/checkout/state/order.state.js';
 
-describe('OrderStateMachine Exhaustive Tests', () => {
+describe('OrderStateMachine (7 states, decision 1A)', () => {
   const allStates = Object.values(OrderStatus);
 
-  // Expected Valid Transitions Map
-  const validTransitionsMap = {
-    [OrderStatus.CREATED]: [OrderStatus.PENDING_RESERVATION, OrderStatus.CANCELLED],
-    [OrderStatus.PENDING_RESERVATION]: [OrderStatus.RESERVED, OrderStatus.FAILED, OrderStatus.CANCELLED],
-    [OrderStatus.RESERVED]: [OrderStatus.READY_FOR_PAYMENT, OrderStatus.CANCELLED],
-    [OrderStatus.READY_FOR_PAYMENT]: [OrderStatus.PAID, OrderStatus.FAILED, OrderStatus.CANCELLED],
-    [OrderStatus.PAID]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
-    [OrderStatus.CONFIRMED]: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
-    [OrderStatus.PREPARING]: [OrderStatus.READY, OrderStatus.CANCELLED],
-    [OrderStatus.READY]: [OrderStatus.DELIVERING],
-    [OrderStatus.DELIVERING]: [OrderStatus.COMPLETED],
-    [OrderStatus.COMPLETED]: [],
-    [OrderStatus.CANCELLED]: [OrderStatus.REFUNDED],
-    [OrderStatus.REFUNDED]: [],
-    [OrderStatus.FAILED]: [],
+  const validTransitions = {
+    CREATED: ['SEARCHING_DRIVER', 'CANCELLED', 'FAILED'],
+    SEARCHING_DRIVER: ['ASSIGNED', 'CANCELLED', 'FAILED'],
+    ASSIGNED: ['PICKED_UP', 'SEARCHING_DRIVER', 'CANCELLED', 'FAILED'],
+    PICKED_UP: ['DELIVERED', 'CANCELLED', 'FAILED'],
+    DELIVERED: [],
+    CANCELLED: [],
+    FAILED: [],
   };
 
-  allStates.forEach((fromState) => {
-    describe(`Transitions from ${fromState}`, () => {
-      const expectedValidTos = validTransitionsMap[fromState] || [];
+  it('has exactly the 7 states and no RESERVED', () => {
+    expect(allStates.sort()).toEqual(Object.keys(validTransitions).sort());
+    expect(OrderStatus.RESERVED).toBeUndefined();
+    expect(OrderStatus.PENDING).toBeUndefined();
+    expect(OrderStatus.COMPLETED).toBeUndefined();
+  });
 
-      allStates.forEach((toState) => {
-        if (fromState === toState) return;
-
-        const isValid = expectedValidTos.includes(toState);
-
-        it(`Should ${isValid ? 'ALLOW' : 'DENY'} transition to ${toState}`, () => {
-          const machine = new OrderStateMachine(fromState);
-          
-          if (isValid) {
-            expect(() => machine.transitionTo(toState)).not.toThrow();
-            expect(machine.state).toBe(toState);
-          } else {
-            expect(() => machine.transitionTo(toState)).toThrow(`Invalid state transition from ${fromState} to ${toState}`);
-            expect(machine.state).toBe(fromState); // State should not change
-          }
-        });
+  for (const from of allStates) {
+    for (const to of allStates) {
+      if (from === to) continue;
+      const ok = validTransitions[from].includes(to);
+      it(`${from} -> ${to} is ${ok ? 'allowed' : 'denied'}`, () => {
+        const m = new OrderStateMachine(from);
+        if (ok) {
+          expect(m.transitionTo(to)).toBe(to);
+        } else {
+          expect(() => m.transitionTo(to)).toThrow(
+            `Invalid state transition from ${from} to ${to}`,
+          );
+          expect(m.state).toBe(from);
+        }
       });
-    });
+    }
+  }
+
+  it('CREATED -> FAILED is SYSTEM only', () => {
+    expect(new OrderStateMachine('CREATED').canTransitionTo('FAILED', 'SYSTEM')).toBe(true);
+    for (const role of ['CUSTOMER', 'ADMIN', 'DRIVER', 'MERCHANT']) {
+      expect(new OrderStateMachine('CREATED').canTransitionTo('FAILED', role)).toBe(false);
+    }
+  });
+
+  it('merchants only accept (CREATED -> SEARCHING_DRIVER) or reject (CREATED -> CANCELLED)', () => {
+    for (const from of allStates) {
+      for (const to of allStates) {
+        const ok = from === 'CREATED' && (to === 'SEARCHING_DRIVER' || to === 'CANCELLED');
+        expect(new OrderStateMachine(from).canTransitionTo(to, 'MERCHANT')).toBe(ok);
+      }
+    }
   });
 });

@@ -6,7 +6,7 @@ export interface Delivery {
   id: string;
   orderId: string;
   driverId?: string;
-  status: 'waiting' | 'accepted' | 'delivering' | 'delivered';
+  status: 'waiting' | 'accepted' | 'picked_up' | 'delivering' | 'delivered';
   note?: string;
   deliveryFee?: number;
   total?: number;
@@ -24,7 +24,7 @@ export interface Delivery {
 }
 
 export interface DeliveryListParams {
-  status?: 'waiting' | 'accepted' | 'delivering' | 'delivered';
+  status?: 'waiting' | 'accepted' | 'picked_up' | 'delivering' | 'delivered';
   orderId?: string;
   driverId?: string;
   page?: number;
@@ -59,7 +59,7 @@ export const DeliveryAPI = {
     return res.data.data;
   },
 
-  updateDeliveryStatus: async (deliveryId: string, status: 'waiting' | 'accepted' | 'delivering' | 'delivered'): Promise<Delivery> => {
+  updateDeliveryStatus: async (deliveryId: string, status: 'waiting' | 'accepted' | 'picked_up' | 'delivering' | 'delivered'): Promise<Delivery> => {
     const res = await api.patch<{ success: boolean; message: string; data: Delivery }>(`/delivery/${deliveryId}/status`, { status });
     return res.data.data;
   },

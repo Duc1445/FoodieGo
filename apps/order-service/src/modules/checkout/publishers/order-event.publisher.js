@@ -3,21 +3,19 @@ import { context, propagation } from '@opentelemetry/api';
 
 export class OrderEventPublisher extends EventPublisher {
   /**
-   * Implements the base insertOutbox method
-   * @param {object} outboxRecord The prepared record
-   * @param {object} transaction The pg client
+   * Stores the plain business payload (consumers read event.payload.orderId),
+   * not the serialized envelope.
    */
   async insertOutbox(outboxRecord, transaction) {
-    // Inject OpenTelemetry tracing into metadata
     const traceHeaders = {};
     propagation.inject(context.active(), traceHeaders);
-    
-    const parsedPayload = JSON.parse(outboxRecord.payload);
+
+    const evt = JSON.parse(outboxRecord.payload);
 
     const metadata = {
       ...traceHeaders,
-      traceId: parsedPayload.traceId,
-      correlationId: outboxRecord.aggregateId // Or from parsedPayload.correlationId
+      traceId: evt.traceId,
+      correlationId: evt.correlationId || outboxRecord.aggregateId,
     };
 
     await transaction.query(
@@ -28,12 +26,12 @@ export class OrderEventPublisher extends EventPublisher {
       `,
       [
         outboxRecord.eventType,
-        1, // event_version
+        1,
         outboxRecord.aggregateType,
         outboxRecord.aggregateId,
-        outboxRecord.payload,
-        JSON.stringify(metadata)
-      ]
+        JSON.stringify(evt.payload),
+        JSON.stringify(metadata),
+      ],
     );
   }
 }

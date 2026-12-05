@@ -37,13 +37,17 @@ export const ACTOR_ROLES = Object.freeze({
  */
 export const TRANSITION_MATRIX = Object.freeze({
   [ORDER_STATES.CREATED]: Object.freeze({
+    // Driver search starts when the restaurant accepts (MERCHANT) - ADMIN/SYSTEM can force it.
     [ORDER_STATES.SEARCHING_DRIVER]: Object.freeze([
+      ACTOR_ROLES.MERCHANT,
+      ACTOR_ROLES.ADMIN,
       ACTOR_ROLES.SYSTEM,
       ACTOR_ROLES.DISPATCHER,
       ACTOR_ROLES.CUSTOMER,
     ]),
     [ORDER_STATES.CANCELLED]: Object.freeze([
       ACTOR_ROLES.CUSTOMER,
+      ACTOR_ROLES.MERCHANT,
       ACTOR_ROLES.SYSTEM,
       ACTOR_ROLES.ADMIN,
     ]),

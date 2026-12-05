@@ -23,10 +23,10 @@ export function DriverActiveDeliveriesPage() {
   });
 
   // Filter only active ones (accepted or delivering)
-  const currentActive = activeDeliveries?.filter(d => ['accepted', 'delivering'].includes(d.status)) || [];
+  const currentActive = activeDeliveries?.filter(d => ['accepted', 'picked_up', 'delivering'].includes(d.status)) || [];
 
   const updateStatusMutation = useMutation({
-    mutationFn: ({ deliveryId, status }: { deliveryId: string; status: 'delivering' | 'delivered' }) =>
+    mutationFn: ({ deliveryId, status }: { deliveryId: string; status: 'picked_up' | 'delivered' }) =>
       DeliveryAPI.updateDeliveryStatus(deliveryId, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DRIVER_DELIVERIES_QUERY_KEY });
@@ -63,7 +63,7 @@ export function DriverActiveDeliveriesPage() {
         ) : (
           currentActive.map((delivery) => {
             const canStartDelivery = delivery.status === 'accepted';
-            const canComplete = delivery.status === 'delivering';
+            const canComplete = delivery.status === 'picked_up' || delivery.status === 'delivering';
 
             return (
               <Card key={delivery.id}>
@@ -73,7 +73,7 @@ export function DriverActiveDeliveriesPage() {
                       <div className="flex items-center gap-3">
                         <span className="font-semibold text-lg hover:underline text-primary">Order #{delivery.orderId.slice(0, 8)}</span>
                         <Badge variant={delivery.status === 'accepted' ? 'secondary' : 'default'}>
-                          {delivery.status === 'accepted' ? 'Assigned' : delivery.status === 'delivering' ? 'On The Way' : delivery.status}
+                          {delivery.status === 'accepted' ? 'Assigned' : delivery.status === 'picked_up' || delivery.status === 'delivering' ? 'Picked Up' : delivery.status}
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
@@ -104,16 +104,18 @@ export function DriverActiveDeliveriesPage() {
                       </Link>
                       {canStartDelivery && (
                         <Button
-                          onClick={() => updateStatusMutation.mutate({ deliveryId: delivery.id, status: 'delivering' })}
+                          data-testid="driver-pickup-button"
+                          onClick={() => updateStatusMutation.mutate({ deliveryId: delivery.id, status: 'picked_up' })}
                           disabled={updateStatusMutation.isPending}
                           className="bg-blue-600 hover:bg-blue-700"
                         >
                           <Truck className="w-4 h-4 mr-2" />
-                          Pick Up & Deliver
+                          Pick Up
                         </Button>
                       )}
                       {canComplete && (
                         <Button
+                          data-testid="driver-deliver-button"
                           onClick={() => updateStatusMutation.mutate({ deliveryId: delivery.id, status: 'delivered' })}
                           disabled={updateStatusMutation.isPending}
                           className="bg-green-600 hover:bg-green-700"

@@ -15,14 +15,13 @@ router.get(
   query('status')
     .optional()
     .isIn([
-      'PENDING',
-      'CONFIRMED',
-      'PREPARING',
-      'READY',
+      'CREATED',
+      'SEARCHING_DRIVER',
+      'ASSIGNED',
       'PICKED_UP',
-      'COMPLETED',
+      'DELIVERED',
       'CANCELLED',
-      'EXPIRED',
+      'FAILED',
     ])
     .withMessage('Invalid status'),
   query('page').optional().isInt({ min: 1 }).withMessage('Invalid page number'),

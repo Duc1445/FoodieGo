@@ -37,9 +37,9 @@ mock.onGet(/\/portal\/analytics/).reply(200, {
       { name: 'Banh Mi', sales: 85 }
     ],
     recentOrders: [
-      { id: 'ORD-001', customer: 'John D.', status: 'COMPLETED', total: 24.50, time: '10 mins ago' },
-      { id: 'ORD-002', customer: 'Sarah M.', status: 'PREPARING', total: 32.00, time: '15 mins ago' },
-      { id: 'ORD-003', customer: 'Mike R.', status: 'PENDING', total: 18.75, time: '2 mins ago' }
+      { id: 'ORD-001', customer: 'John D.', status: 'DELIVERED', total: 24.50, time: '10 mins ago' },
+      { id: 'ORD-002', customer: 'Sarah M.', status: 'PICKED_UP', total: 32.00, time: '15 mins ago' },
+      { id: 'ORD-003', customer: 'Mike R.', status: 'SEARCHING_DRIVER', total: 18.75, time: '2 mins ago' }
     ]
   }
 });

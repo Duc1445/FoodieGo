@@ -1,19 +1,27 @@
 import { OrderRepository } from '../repositories/order.repository.js';
-import { NotFoundError, AuthorizationError, ValidationError } from '@foodiego/core';
+import { NotFoundError, AuthorizationError, ConflictError, ValidationError } from '@foodiego/core';
+import { EventFactory, eventValidator } from '@foodiego/contracts';
 import { OrderStateMachine, OrderStatus } from '../../checkout/state/order.state.js';
 import * as deliveryRepository from '../../delivery/repositories/delivery.repository.js';
 import { CheckoutRepository } from '../../checkout/repositories/checkout.repository.js';
+import pool from '../../../config/database.js';
+import { context as otelContext, propagation } from '@opentelemetry/api';
 
 const orderRepository = new OrderRepository();
 const checkoutRepo = new CheckoutRepository();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const DEAD = new Set([OrderStatus.CANCELLED, OrderStatus.FAILED]);
+const ACTOR_ROLES = new Set(['system', 'merchant', 'admin', 'driver', 'customer']);
+
 function extractTraceMetadata(event) {
   return {
-    traceId: event.payload?.traceId,
-    correlationId: event.metadata?.correlationId || event.metadata?.correlation_id || event.eventId,
+    traceId: event.payload?.traceId || event.metadata?.traceId || event.traceId,
     causationId: event.eventId,
   };
 }
+
+const orderIdOf = (event) => event.payload?.orderId || event.aggregateId;
 
 export class OrderService {
   async getUserOrders(userId) {
@@ -42,209 +50,353 @@ export class OrderService {
     return order;
   }
 
-  async changeOrderStatus(orderId, newStatus, context = {}, outboxEvent = null, trx = null) {
-    const {
-      role = 'system',
-      actorId = null,
-      actionType = null,
-      ipAddress = null,
-      userAgent = null,
-      note = null,
-    } = context;
+  /** Minimal lookup for chat-review-service (no PII beyond ids). */
+  async getInternalOrder(orderId) {
+    const o = await orderRepository.findOrderDetailById(orderId);
+    if (!o) return null;
+    return {
+      orderId: o.id,
+      status: o.status,
+      customerId: o.customerId,
+      driverId: o.driverId,
+      restaurantId: o.restaurantId,
+      merchantAcceptedAt: o.merchantAcceptedAt ?? null,
+      merchantUserIds: o.merchantUserIds,
+    };
+  }
 
-    if (role !== 'system' && role !== 'merchant' && role !== 'admin' && role !== 'driver') {
-      throw new AuthorizationError('Only merchants, drivers, and admins can update order status');
-    }
-
-    const order = await orderRepository.findOrderDetailById(orderId);
-    if (!order) {
-      throw new NotFoundError('Order not found');
-    }
-
-    if (role === 'merchant') {
-      const allowedMerchantStates = [
-        OrderStatus.PENDING,
-        OrderStatus.MERCHANT_ACCEPTED,
-        OrderStatus.PREPARING,
-        OrderStatus.READY_FOR_PICKUP,
-        OrderStatus.CANCELLED,
-      ];
-      if (!allowedMerchantStates.includes(newStatus)) {
-        throw new AuthorizationError(`Merchants cannot transition to ${newStatus}`);
-      }
-    }
-
-    if (role === 'driver') {
-      const allowedDriverStates = [
-        OrderStatus.READY_FOR_PICKUP,
-        OrderStatus.DRIVER_ACCEPTED,
-        OrderStatus.PICKED_UP,
-        OrderStatus.DELIVERING,
-        OrderStatus.COMPLETED,
-      ];
-      if (!allowedDriverStates.includes(newStatus)) {
-        throw new AuthorizationError(`Drivers cannot transition to ${newStatus}`);
-      }
-    }
-
-    const stateMachine = new OrderStateMachine(order.status);
-
+  /** Runs fn inside the caller's transaction, or opens (and commits) its own. */
+  async _inTx(trx, fn) {
+    if (trx) return fn(trx);
+    const client = await pool.connect();
     try {
-      stateMachine.transitionTo(newStatus);
+      await client.query('BEGIN');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
     } catch (err) {
-      throw new ValidationError(err.message);
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async changeOrderStatus(orderId, newStatus, context = {}, outboxEvent = null, trx = null) {
+    const { role = 'system', actorId = null, actionType = null, reason = null } = context;
+
+    if (!ACTOR_ROLES.has(role)) {
+      throw new AuthorizationError('Unknown actor role');
     }
 
-    // Persist status + optional outbox event atomically
-    await checkoutRepo.updateOrderStatus(
-      orderId,
-      newStatus,
-      order.status, // previousStatus
-      actorId,
-      role,
-      actionType,
-      outboxEvent,
-      trx,
-    );
-
-    // Idempotent delivery creation: only when transitioning to READY_FOR_PICKUP.
-    // Checks for existing delivery first so duplicate READY events are safe.
-    if (newStatus === OrderStatus.READY_FOR_PICKUP) {
-      const existingDelivery = await deliveryRepository.findByOrderId(orderId);
-      if (!existingDelivery) {
-        await deliveryRepository.create(orderId);
+    return this._inTx(trx, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) {
+        throw new NotFoundError('Order not found');
       }
-    }
 
-    return { id: orderId, status: newStatus };
+      const machine = new OrderStateMachine(order.status);
+      const verdict = machine.verdict(newStatus, role);
+      if (!verdict.allowed) {
+        if (verdict.code === 'FORBIDDEN_ROLE') throw new AuthorizationError(verdict.message);
+        throw new ConflictError(verdict.message);
+      }
+
+      await checkoutRepo.updateOrderStatus(
+        orderId,
+        newStatus,
+        order.status,
+        actorId,
+        role,
+        actionType,
+        outboxEvent,
+        tx,
+      );
+
+      await this._emit(tx, 'OrderStatusChanged', {
+        orderId,
+        fromState: order.status,
+        toState: newStatus,
+        actorRole: role.toUpperCase(),
+        ...(reason ? { reason: String(reason) } : {}),
+      });
+
+      // Dispatch on SEARCHING_DRIVER, compensations on CANCELLED/FAILED.
+      await this.reconcile(tx, orderId, { causationId: actorId });
+
+      return { id: orderId, status: newStatus };
+    });
+  }
+
+  /** Customer cancellation. Idempotent: a repeat re-runs compensations only. */
+  async cancelOrder(orderId, userId) {
+    return this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      const owner = await tx.query('SELECT user_id FROM orders WHERE id = $1', [orderId]);
+      if (owner.rows[0]?.user_id !== userId) {
+        throw new AuthorizationError('Access denied to this order');
+      }
+
+      if (order.status !== OrderStatus.CANCELLED) {
+        // Customer rule: only while CREATED and before the restaurant accepted.
+        if (order.merchant_accepted_at) {
+          throw Object.assign(new ConflictError('The restaurant already accepted this order'), {
+            code: 'MERCHANT_ALREADY_ACCEPTED',
+          });
+        }
+        if (order.status !== OrderStatus.CREATED) {
+          throw Object.assign(
+            new ConflictError(`Order can no longer be cancelled in state ${order.status}`),
+            {
+              code: 'INVALID_TRANSITION',
+            },
+          );
+        }
+        await this.changeOrderStatus(
+          orderId,
+          OrderStatus.CANCELLED,
+          {
+            role: 'customer',
+            actorId: userId,
+            actionType: 'CUSTOMER_CANCEL',
+            reason: 'CANCELLED_BY_CUSTOMER',
+          },
+          null,
+          tx,
+        );
+        await this._emit(tx, 'OrderCancelled', { orderId, reason: 'CANCELLED_BY_CUSTOMER' });
+      } else {
+        await this.reconcile(tx, orderId); // retry of a cancel: just re-run compensations
+      }
+      return { id: orderId, status: OrderStatus.CANCELLED };
+    });
+  }
+
+  /**
+   * Restaurant accepts a paid, stocked order: records the fact, CREATED -> SEARCHING_DRIVER
+   * (dispatch via reconcile). Idempotent: a repeat on an already accepted order is a no-op.
+   */
+  async merchantAccept(orderId, actor = {}) {
+    const { role = 'merchant', actorId = null } = actor;
+    return this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      if (order.merchant_accepted_at && !DEAD.has(order.status)) {
+        return { id: orderId, status: order.status, merchantAccepted: true };
+      }
+      if (order.status !== OrderStatus.CREATED) {
+        throw Object.assign(
+          new ConflictError(`Order cannot be accepted in state ${order.status}`),
+          {
+            code: 'INVALID_TRANSITION',
+          },
+        );
+      }
+      const cod = ['cod', 'cash'].includes(String(order.payment_method || '').toLowerCase());
+      if (
+        (order.payment_status !== 'AUTHORIZED' && !cod) ||
+        order.inventory_status !== 'RESERVED'
+      ) {
+        throw Object.assign(new ConflictError('Order is not paid and reserved yet'), {
+          code: 'ORDER_NOT_READY',
+        });
+      }
+      await orderRepository.markMerchantAccepted(tx, orderId);
+      await this.changeOrderStatus(
+        orderId,
+        OrderStatus.SEARCHING_DRIVER,
+        { role, actorId, actionType: 'MERCHANT_ACCEPT', reason: 'Accepted by restaurant' },
+        null,
+        tx,
+      );
+      return { id: orderId, status: OrderStatus.SEARCHING_DRIVER, merchantAccepted: true };
+    });
+  }
+
+  /** Restaurant rejects before accepting: CREATED -> CANCELLED + refund/release via reconcile. */
+  async merchantReject(orderId, reason, actor = {}) {
+    const { role = 'merchant', actorId = null } = actor;
+    return this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      if (order.status === OrderStatus.CANCELLED) {
+        await this.reconcile(tx, orderId);
+        return { id: orderId, status: OrderStatus.CANCELLED };
+      }
+      if (order.status !== OrderStatus.CREATED || order.merchant_accepted_at) {
+        throw Object.assign(
+          new ConflictError(`Order cannot be rejected in state ${order.status}`),
+          {
+            code: order.merchant_accepted_at ? 'MERCHANT_ALREADY_ACCEPTED' : 'INVALID_TRANSITION',
+          },
+        );
+      }
+      const why = reason || 'REJECTED_BY_RESTAURANT';
+      await this.changeOrderStatus(
+        orderId,
+        OrderStatus.CANCELLED,
+        { role, actorId, actionType: 'MERCHANT_REJECT', reason: why },
+        null,
+        tx,
+      );
+      await this._emit(tx, 'OrderCancelled', { orderId, reason: String(why) });
+      return { id: orderId, status: OrderStatus.CANCELLED };
+    });
   }
 
   // --- SAGA CONSUMERS ---
 
-  async processInventoryReserved(event, trx) {
-    const orderId = event.payload.orderId;
+  async _lock(trx, event) {
+    const orderId = orderIdOf(event);
     const order = await orderRepository.findByIdForUpdate(trx, orderId);
-
     if (!order) throw new NotFoundError('Order not found');
-
-    // Business Idempotency: Ignore if already at target state or further
-    if (
-      order.status === OrderStatus.RESERVED ||
-      order.status === OrderStatus.READY_FOR_PAYMENT ||
-      order.status === OrderStatus.CONFIRMED
-    ) {
-      return;
-    }
-
-    if (order.status === OrderStatus.CANCELLED || order.status === OrderStatus.FAILED) {
-      // Late arrival on a cancelled/failed order. Compensate immediately.
-      const metadata = extractTraceMetadata(event);
-      await this._emitReleaseInventory(trx, orderId, 'LATE_ARRIVAL_ON_CANCELLED', metadata);
-      return;
-    }
-
-    // Mutate state atomically (uses StateMachine internally to guard transitions)
-    await this.changeOrderStatus(
-      orderId,
-      OrderStatus.RESERVED,
-      { role: 'system', actionType: 'SAGA_SUCCESS' },
-      null,
-      trx,
-    );
-
-    // In a full saga, we would emit PaymentRequested here
-    // For now, since payment isn't fully separated, we just stay at RESERVED
+    return { orderId, order };
   }
 
-  async processFailure(event, trx, type) {
-    const orderId = event.payload.orderId;
+  /** Record a fact (payment/inventory status) whatever state the order is in. */
+  async _learn(trx, order, column, from, to) {
+    if (order[column] !== from) return;
+    await orderRepository.setFact(trx, order.id, column, to);
+    order[column] = to;
+  }
+
+  /**
+   * Derives compensations/dispatch purely from the CURRENT order row.
+   * Safe to repeat: every command it emits has an idempotent consumer.
+   */
+  async reconcile(trx, orderId, metadata = {}) {
     const order = await orderRepository.findByIdForUpdate(trx, orderId);
+    if (!order) return;
 
-    if (!order) throw new NotFoundError('Order not found');
-
-    if (order.status === OrderStatus.CANCELLED || order.status === OrderStatus.FAILED) {
-      return; // Business Idempotency: Already failed/cancelled
+    if (DEAD.has(order.status)) {
+      if (order.payment_status === 'AUTHORIZED') {
+        await this._emit(trx, 'RefundPaymentCommand', { orderId, reason: order.status }, metadata);
+      }
+      if (order.inventory_status === 'RESERVED') {
+        await this._emit(
+          trx,
+          'ReleaseInventoryCommand',
+          { orderId, reason: order.status },
+          metadata,
+        );
+      }
+      // Nobody should be offered a dead order.
+      await trx.query(`DELETE FROM delivery WHERE order_id = $1 AND status = 'waiting'`, [orderId]);
+    } else if (order.status === OrderStatus.SEARCHING_DRIVER) {
+      // Dispatch: a 'waiting' delivery is what drivers see and accept.
+      await deliveryRepository.create(orderId, trx);
     }
+  }
 
+  async processInventoryReserved(event, trx) {
+    const { orderId, order } = await this._lock(trx, event);
     const metadata = extractTraceMetadata(event);
 
+    await this._learn(trx, order, 'inventory_status', 'PENDING', 'RESERVED');
+
+    if (order.status === OrderStatus.CREATED && order.payment_status === 'PENDING') {
+      const amount = Number(order.total);
+      await this._emit(
+        trx,
+        'PaymentRequested',
+        {
+          orderId,
+          amount,
+          amountVnd: amount,
+          currency: 'VND',
+          paymentMethod: order.payment_method || 'CARD',
+        },
+        metadata,
+      );
+    }
+
+    await this.reconcile(trx, orderId, metadata);
+  }
+
+  async processInventoryReleased(event, trx) {
+    const { orderId, order } = await this._lock(trx, event);
+    await this._learn(trx, order, 'inventory_status', 'RESERVED', 'RELEASED');
+    await this.reconcile(trx, orderId, extractTraceMetadata(event));
+  }
+
+  async processPaymentAuthorized(event, trx) {
+    const { orderId, order } = await this._lock(trx, event);
+    const metadata = extractTraceMetadata(event);
+
+    await this._learn(trx, order, 'payment_status', 'PENDING', 'AUTHORIZED');
+
+    // The order stays CREATED until the restaurant accepts. A late authorization on a
+    // dead order is refunded by reconcile.
+    await this.reconcile(trx, orderId, metadata);
+  }
+
+  async processPaymentRefunded(event, trx) {
+    const { orderId, order } = await this._lock(trx, event);
+    await this._learn(trx, order, 'payment_status', 'AUTHORIZED', 'REFUNDED');
+    await this.reconcile(trx, orderId, extractTraceMetadata(event));
+  }
+
+  /** type: 'InventoryFailed' | 'PaymentFailed' -> CREATED -> FAILED (SYSTEM) + compensation. */
+  async processFailure(event, trx, type) {
+    const { orderId, order } = await this._lock(trx, event);
+    const metadata = extractTraceMetadata(event);
+    const reason = event.payload?.reason || type || 'Unknown failure';
+
     if (type === 'InventoryFailed') {
-      // Advance to FAILED
-      // We pass the OrderFailed outbox event to changeOrderStatus to be atomic!
+      await this._learn(trx, order, 'inventory_status', 'PENDING', 'FAILED');
+    } else if (type === 'PaymentFailed') {
+      await this._learn(trx, order, 'payment_status', 'PENDING', 'FAILED');
+    }
+
+    if (order.status === OrderStatus.CREATED) {
       await this.changeOrderStatus(
         orderId,
         OrderStatus.FAILED,
-        { role: 'system', actionType: 'SAGA_FAILURE' },
-        {
-          eventType: 'OrderFailed',
-          payload: { orderId, reason: event.payload.reason },
-          correlationId: metadata.correlationId,
-          traceId: metadata.traceId,
-        },
+        { role: 'system', actionType: 'SAGA_FAILURE', reason },
+        null,
         trx,
       );
-      return;
-    }
-
-    // Default cancellation for other types
-    await this.changeOrderStatus(
-      orderId,
-      OrderStatus.CANCELLED,
-      { role: 'system', actionType: 'SAGA_FAILURE' },
-      {
-        eventType: 'OrderCancelled',
-        payload: { orderId, reason: type || 'Unknown failure' },
-        correlationId: metadata.correlationId,
-        traceId: metadata.traceId,
-      },
-      trx,
-    );
-
-    // Emit compensations for completed branches if needed
-    if (order.status === OrderStatus.RESERVED || order.status === OrderStatus.CONFIRMED) {
-      await this._emitReleaseInventory(trx, orderId, event.payload.reason, metadata);
+      await this._emit(trx, 'OrderFailed', { orderId, reason }, metadata);
+    } else {
+      await this.reconcile(trx, orderId, metadata);
     }
   }
 
   // --- INTERNAL EMITTERS ---
 
-  async _emitOrderConfirmed(trx, orderId, metadata) {
-    await this._insertOutbox(trx, 'OrderConfirmed', { orderId }, metadata);
-  }
+  /** Validated outbox insert; payload is stored plain (consumers read event.payload.orderId). */
+  async _emit(trx, eventType, payload, metadata = {}) {
+    if (!payload.orderId) throw new ValidationError(`${eventType} needs orderId`);
+    const traceId = metadata.traceId;
+    const event = EventFactory.create(
+      eventType,
+      'Order',
+      payload.orderId,
+      payload, // traceId travels in the envelope, not the payload (v1 schemas are closed)
+      UUID_RE.test(payload.orderId) ? payload.orderId : null, // saga correlation = order
+      traceId,
+    );
+    eventValidator.init();
+    eventValidator.validate(event);
 
-  async _emitReleaseInventory(trx, orderId, reason, metadata) {
-    await this._insertOutbox(trx, 'ReleaseInventoryCommand', { orderId, reason }, metadata);
-  }
-
-  async _emitRefundPayment(trx, orderId, reason, metadata) {
-    await this._insertOutbox(trx, 'RefundPaymentCommand', { orderId, reason }, metadata);
-  }
-
-  async _emitOrderCancelled(trx, orderId, reason, metadata) {
-    await this._insertOutbox(trx, 'OrderCancelled', { orderId, reason }, metadata);
-  }
-
-  async _insertOutbox(trx, eventType, payload, metadata) {
-    const { context, propagation } = await import('@opentelemetry/api');
     const traceHeaders = {};
-    propagation.inject(context.active(), traceHeaders);
+    propagation.inject(otelContext.active(), traceHeaders);
 
     await trx.query(
-      `
-      INSERT INTO outbox_events (
-        event_type, event_version, aggregate_type, aggregate_id, payload, metadata, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
-    `,
+      `INSERT INTO outbox_events (
+         event_type, event_version, aggregate_type, aggregate_id, payload, metadata, status
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')`,
       [
         eventType,
         1,
         'Order',
         payload.orderId,
-        JSON.stringify({ ...payload, traceId: metadata.traceId }),
+        JSON.stringify(event.payload),
         JSON.stringify({
           ...traceHeaders,
-          traceId: metadata.traceId,
-          correlationId: metadata.correlationId,
+          traceId,
+          correlationId: event.correlationId,
           causationId: metadata.causationId,
         }),
       ],

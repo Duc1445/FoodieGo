@@ -18,6 +18,8 @@ function memStore(): Store {
       const x = { ...r, id: String(revs.length), isActive: true, createdAt: 'now', updatedAt: 'now' }; revs.push(x); return x;
     },
     async listReviews(id) { return revs.filter((r) => r.restaurantId === id); },
+    async rating(id) { const l = revs.filter((r) => r.restaurantId === id); return { averageRating: l.reduce((a, r) => a + r.rating, 0) / (l.length || 1), totalReviews: l.length }; },
+    async reviewByOrder(id) { return revs.find((r) => r.orderId === id) ?? null; },
   };
 }
 
@@ -85,6 +87,9 @@ test('review rules', async () => {
     assert.equal((await post(as('c1', 'customer'), { orderId: O, rating })).status, 400, String(rating));
   }
   assert.equal((await post(as('c1', 'customer'), { rating: 5 })).status, 400);
+  assert.equal((await s.call('GET', `/api/v1/reviews/order/${O}`, as('c1', 'customer'))).status, 404);
+  // Wrong role is refused before the order lookup, so unknown ids answer 403 too.
+  assert.equal((await post(as('m1', 'merchant'), { orderId: '00000000-0000-4000-8000-0000000000ff', rating: 5 })).status, 403);
   const ok = await post(as('c1', 'customer'), { orderId: O, rating: 5, comment: 'good' });
   assert.equal(ok.status, 201);
   assert.equal(ok.json.data.restaurantId, R);
@@ -92,6 +97,14 @@ test('review rules', async () => {
   const list = await s.call('GET', `/api/v1/reviews?restaurantId=${R}`, as('anyone', 'customer'));
   assert.equal(list.json.data.length, 1);
   assert.equal((await s.call('GET', '/api/v1/reviews', as('a', 'customer'))).status, 400);
+  const byRest = await s.call('GET', `/api/v1/reviews/restaurant/${R}?limit=10`, as('anonymous', 'guest'));
+  assert.equal(byRest.json.data.length, 1);
+  const rating = await s.call('GET', `/api/v1/reviews/restaurant/${R}/rating`, as('anonymous', 'guest'));
+  assert.deepEqual(rating.json.data, { averageRating: 5, totalReviews: 1 });
+  assert.equal((await s.call('GET', '/reviews/restaurant/nope', as('a', 'customer'))).status, 400);
+  const byOrder = await s.call('GET', `/api/v1/reviews/order/${O}`, as('c1', 'customer'));
+  assert.equal(byOrder.json.data.comment, 'good');
+  assert.equal((await s.call('GET', `/reviews/order/${O}`, as('anonymous', 'guest'))).status, 401);
   s.close();
 });
 

@@ -65,21 +65,34 @@ export function createApp(opts: { store: Store; lookupOrder: OrderLookup; intern
       if (!safeEq(String(req.headers['x-internal-token'] ?? ''), token)) return fail(401, 'UNTRUSTED_CALLER');
       const userId = String(req.headers['x-user-id'] ?? '').trim();
       const role = String(req.headers['x-user-role'] ?? '');
-      const publicList = req.method === 'GET' && path === '/reviews' && role === 'guest';
+      // Web uses /reviews/restaurant/:id; /reviews?restaurantId= is the same list.
+      const byRestaurant = path.match(/^\/reviews\/restaurant\/([^/]+?)(\/rating)?$/);
+      const isList = req.method === 'GET' && (path === '/reviews' || !!byRestaurant);
+      const publicList = isList && role === 'guest';
       if (!userId || !(ROLES.includes(role) || publicList)) return fail(401, 'UNAUTHENTICATED');
 
       // Public review list (gateway still forwards identity headers)
-      if (req.method === 'GET' && path === '/reviews') {
-        const restaurantId = url.searchParams.get('restaurantId') || '';
+      if (isList) {
+        const restaurantId = byRestaurant ? byRestaurant[1] : url.searchParams.get('restaurantId') || '';
         if (!UUID.test(restaurantId)) return fail(400, 'INVALID_RESTAURANT_ID');
+        if (byRestaurant?.[2]) return send(200, { success: true, data: await store.rating(restaurantId) });
         const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '10', 10) || 10, 1), 100);
         const page = Math.max(parseInt(url.searchParams.get('page') || '1', 10) || 1, 1);
         return send(200, { success: true, data: await store.listReviews(restaurantId, limit, (page - 1) * limit) });
       }
 
+      const byOrder = req.method === 'GET' ? path.match(/^\/reviews\/order\/([^/]+)$/) : null;
+      if (byOrder) {
+        if (!UUID.test(byOrder[1])) return fail(400, 'INVALID_ORDER_ID');
+        const review = await store.reviewByOrder(byOrder[1]);
+        return review ? send(200, { success: true, data: review }) : fail(404, 'REVIEW_NOT_FOUND');
+      }
+
       const chat = path.match(/^\/chat\/([^/]+)\/messages$/);
       const isPostReview = req.method === 'POST' && path === '/reviews';
       if (!(chat && (req.method === 'GET' || req.method === 'POST')) && !isPostReview) return fail(404, 'NOT_FOUND');
+      // Role first, so a wrong role cannot probe which order ids exist.
+      if (isPostReview && role !== 'customer') return fail(403, 'FORBIDDEN');
 
       const body = req.method === 'POST' ? await readJson(req) : {};
       let orderId: string;
@@ -93,7 +106,7 @@ export function createApp(opts: { store: Store; lookupOrder: OrderLookup; intern
       if (!order) return fail(404, 'ORDER_NOT_FOUND');
 
       if (isPostReview) {
-        if (role !== 'customer' || order.customerId !== userId) return fail(403, 'FORBIDDEN');
+        if (order.customerId !== userId) return fail(403, 'FORBIDDEN');
         if (order.status !== 'DELIVERED') return fail(409, 'ORDER_NOT_DELIVERED');
         const rating = body.rating;
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(400, 'INVALID_RATING');

@@ -42,7 +42,7 @@ export class InventoryService {
 
   /**
    * ReserveInventoryCommand. All-or-nothing, idempotent per orderId: the first outcome is replayed
-   * (RESERVED -> InventoryReserved again, anything else -> ReservationFailed).
+   * (RESERVED/CONFIRMED -> InventoryReserved again, anything else -> ReservationFailed).
    */
   async handleReserveCommand(payload, correlationId, traceId) {
     const { orderId } = payload;
@@ -54,7 +54,7 @@ export class InventoryService {
 
       const existing = await this.repo.findReservationByOrderId(orderId, client);
       if (existing) {
-        if (existing.status === ReservationStatus.RESERVED) {
+        if ([ReservationStatus.RESERVED, ReservationStatus.CONFIRMED].includes(existing.status)) {
           await this._emit(
             client,
             'InventoryReserved',
@@ -82,7 +82,8 @@ export class InventoryService {
 
       const items = this._normalise(payload.items);
       const reservation = new Reservation({ orderId, items });
-      reservation.markAsReserved(parseInt(process.env.RESERVATION_TTL || '900', 10));
+      // Must outlive the 30 minutes a restaurant has to accept (order-service saga-timeout.worker).
+      reservation.markAsReserved(parseInt(process.env.RESERVATION_TTL || '2100', 10));
 
       for (const item of items) {
         const stock = await this.repo.getStockBySku(item.sku, client);
@@ -138,6 +139,42 @@ export class InventoryService {
     }
   }
 
+  /**
+   * ConfirmInventoryCommand: the restaurant accepted, so the portions leave the stock for good.
+   * Repeats, released orders and unknown orders are no-ops.
+   */
+  async handleConfirmCommand({ orderId }) {
+    if (!orderId) throw new Error('ConfirmInventoryCommand without orderId');
+    const client = await this.db.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const reservation = await this.repo.findReservationByOrderId(orderId, client);
+      const expired = reservation?.status === ReservationStatus.EXPIRED;
+      if (expired || reservation?.status === ReservationStatus.RESERVED) {
+        const reservationId = reservation.reservation_id;
+        for (const row of await this.repo.getReservationItems(reservationId, client)) {
+          const stock = await this.repo.getStockBySku(row.stock_item_id, client);
+          // Late command: the portions are back in the stock, take them again. Throws (retry,
+          // then dead-letter queue) when someone else bought them in the meantime.
+          if (expired) stock.reserve(row.quantity);
+          stock.confirmDeduction(row.quantity);
+          await this.repo.updateStock(stock, client);
+        }
+        await this.repo.updateReservationStatus(reservationId, ReservationStatus.CONFIRMED, client);
+      }
+
+      await client.query('COMMIT');
+      return true;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   /** ReleaseInventoryCommand: idempotent; always answers InventoryReleased. */
   async handleReleaseCommand(payload, correlationId, traceId) {
     const { orderId, reason } = payload;
@@ -158,10 +195,12 @@ export class InventoryService {
         );
       } else {
         reservationId = reservation.reservation_id;
-        if (reservation.status === ReservationStatus.RESERVED) {
+        const confirmed = reservation.status === ReservationStatus.CONFIRMED;
+        if (confirmed || reservation.status === ReservationStatus.RESERVED) {
           for (const row of await this.repo.getReservationItems(reservationId, client)) {
             const stock = await this.repo.getStockBySku(row.stock_item_id, client);
-            stock.release(row.quantity);
+            if (confirmed) stock.restock(row.quantity);
+            else stock.release(row.quantity);
             await this.repo.updateStock(stock, client);
           }
           await this.repo.updateReservationStatus(

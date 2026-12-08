@@ -10,6 +10,7 @@ export const ContractEventTypes = Object.freeze({
   ORDER_STATUS_CHANGED: 'OrderStatusChanged',
   RESERVE_INVENTORY_COMMAND: 'ReserveInventoryCommand',
   RELEASE_INVENTORY_COMMAND: 'ReleaseInventoryCommand',
+  CONFIRM_INVENTORY_COMMAND: 'ConfirmInventoryCommand',
   INVENTORY_RESERVED: 'InventoryReserved',
   INVENTORY_RESERVATION_FAILED: 'InventoryReservationFailed',
   RESERVATION_FAILED: 'ReservationFailed',

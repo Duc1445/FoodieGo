@@ -19,8 +19,8 @@ We will implement a **Choreography-based Saga** for the Checkout flow, centered 
 The `Reservation` aggregate inside the Inventory Service will have its own strictly defined state machine:
 - `CREATED`: Initial state upon receiving an order.
 - `RESERVED`: Stock has been successfully deducted from `available_quantity` and added to `reserved_quantity`.
-- `CONFIRMED`: Payment succeeded. The `reserved_quantity` is permanently deducted.
-- `EXPIRED`: The TTL has been reached without payment confirmation.
+- `CONFIRMED`: The restaurant accepted the order. The `reserved_quantity` is permanently deducted.
+- `EXPIRED`: The TTL has been reached before the restaurant accepted the order.
 - `RELEASED`: The `reserved_quantity` is restored to `available_quantity`.
 
 *(Note: There is no `CONFIRMING` state to keep the business logic clean. Payment processing state is handled by the Order Service's `PAYMENT_PROCESSING` state).*
@@ -39,6 +39,9 @@ Events will be versioned starting at `v1`. The payload relies on `sku` (not `men
   - Payload: `{ orderId, reason, failedSkus }`
 - **`PaymentCompleted` / `PaymentFailed` (v1)**
   - Source: Payment Service (Future Sprint)
+- **`ConfirmInventoryCommand` (v1)**
+  - Source: Order Service, when the restaurant accepts the order
+  - Payload: `{ orderId }`
 - **`InventoryReleased` (v1)**
   - Source: Inventory Service
   - Payload: `{ orderId, reservationId, reason }`
@@ -54,12 +57,23 @@ Events will be versioned starting at `v1`. The payload relies on `sku` (not `men
 | **Duplicate Event** | Inbox pattern silently ignores the duplicate. |
 
 ### 5. Compensation & Expiration (TTL)
-- **TTL Configuration**: The Inventory Service reads `process.env.RESERVATION_TTL` internally.
+- **TTL Configuration**: The Inventory Service reads `process.env.RESERVATION_TTL` internally. The default is 2,100 seconds. It must stay longer than the 30 minutes an order may wait for the restaurant, so that a waiting order keeps its stock.
 - **Worker Policy**: A background worker uses `SELECT ... FOR UPDATE SKIP LOCKED` to safely scan and expire reservations in a concurrent, multi-instance environment without deadlocks.
 
 ### 6. Idempotency and Consistency
 - **Exactly-Once Processing**: All services use the Inbox Pattern.
-- **Optimistic Locking**: The Inventory Service uses a `version` column on the `Stock` table. Domain objects expose `availableQuantity()`, `reservedQuantity()`, and `totalQuantity()`.
+- **Locking**: The Inventory Service reads a `Stock` row with `SELECT ... FOR UPDATE`, so orders for the same dish wait for each other. The `version` column stays as a second check. Domain objects expose `availableQuantity()`, `reservedQuantity()`, and `totalQuantity()`.
+
+### 7. Amendment (2026-12-08)
+Until this date nothing confirmed a reservation. The expiry worker gave the stock of sold orders back after 15 minutes, and a restaurant could no longer accept an order that old. The Order Service now sends `ConfirmInventoryCommand` when the restaurant accepts.
+
+| Reservation when the command arrives | Result |
+| :--- | :--- |
+| `RESERVED` | Stock is deducted and the reservation becomes `CONFIRMED`. |
+| `EXPIRED` | The stock is taken again. If it has been sold meanwhile, the message is retried and then goes to the dead letter queue. |
+| `CONFIRMED` or `RELEASED` | Nothing changes. |
+
+Releasing a `CONFIRMED` reservation, for example when an administrator cancels the order, returns the items to stock.
 
 ## Exit Criteria (Definition of Done)
 Capability Inventory is promoted to Beta only when:

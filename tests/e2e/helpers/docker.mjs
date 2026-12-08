@@ -50,3 +50,14 @@ export async function waitForServiceHealth(healthUrl, { timeoutMs = 30_000, inte
     { timeoutMs, intervalMs, label: `health ${healthUrl}` }
   );
 }
+
+/** Read-only SELECT inside the postgres container, for facts no HTTP endpoint shows (stock). */
+export function queryDb(sql) {
+  const user = process.env.POSTGRES_USER || 'foodiego';
+  const db = process.env.POSTGRES_DB || 'foodiego';
+  const readOnly = 'PGOPTIONS=-cdefault_transaction_read_only=on';
+  return runCompose([
+    ...['exec', '-T', '-e', readOnly, 'postgres'],
+    ...['psql', '-U', user, '-d', db, '-At', '-c', sql],
+  ]).trim();
+}

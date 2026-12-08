@@ -4,6 +4,7 @@ describe('@foodiego/rabbit EventRegistry & EventTypes (R3, R5, R6)', () => {
   test('exports R3/R5/R6 event types and removes InventoryExpired (R6)', () => {
     expect(EventTypes.RELEASE_INVENTORY_COMMAND).toBe('ReleaseInventoryCommand');
     expect(EventTypes.RESERVE_INVENTORY_COMMAND).toBe('ReserveInventoryCommand');
+    expect(EventTypes.CONFIRM_INVENTORY_COMMAND).toBe('ConfirmInventoryCommand');
     expect(EventTypes.REFUND_PAYMENT_COMMAND).toBe('RefundPaymentCommand');
     expect(EventTypes.PAYMENT_REQUESTED).toBe('PaymentRequested');
     expect(EventTypes.PAYMENT_AUTHORIZED).toBe('PaymentAuthorized');
@@ -25,6 +26,7 @@ describe('@foodiego/rabbit EventRegistry & EventTypes (R3, R5, R6)', () => {
     expect(EventRegistry.getTopicFor(EventTypes.RESERVE_INVENTORY_COMMAND)).toBe(
       'foodiego.inventory.events',
     );
+    expect(EventRegistry.getTopicFor('ConfirmInventoryCommand')).toBe('foodiego.inventory.events');
     expect(EventRegistry.getTopicFor(EventTypes.RESERVATION_FAILED)).toBe(
       'foodiego.inventory.events',
     );

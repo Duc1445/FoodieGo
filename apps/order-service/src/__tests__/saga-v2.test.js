@@ -132,6 +132,20 @@ describe('order saga (R3-R6)', () => {
     expect(deliveries).toEqual([ORDER]);
   });
 
+  test('merchant accept confirms the reserved stock; nothing earlier does', async () => {
+    const t = makeTrx();
+    await svc.processInventoryReserved(ev('InventoryReserved'), t);
+    await svc.processPaymentAuthorized(ev('PaymentAuthorized'), t);
+    expect(types(t)).not.toContain('ConfirmInventoryCommand');
+
+    const client = makeClient();
+    pool.connect.mockResolvedValue(client);
+    await svc.merchantAccept(ORDER, { role: 'merchant', actorId: 'm1' });
+    expect(client.emitted.filter((e) => e.type === 'ConfirmInventoryCommand')).toEqual([
+      { type: 'ConfirmInventoryCommand', payload: { orderId: ORDER } },
+    ]);
+  });
+
   test('merchant accept before payment/stock is ready is refused (ORDER_NOT_READY)', async () => {
     seed({ inventory_status: 'RESERVED' }); // payment still PENDING
     pool.connect.mockResolvedValue(makeClient());

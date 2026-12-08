@@ -32,6 +32,7 @@ export const EventTypes = {
   INVENTORY_RELEASED: 'InventoryReleased',
   RESERVE_INVENTORY_COMMAND: 'ReserveInventoryCommand',
   RELEASE_INVENTORY_COMMAND: 'ReleaseInventoryCommand',
+  CONFIRM_INVENTORY_COMMAND: 'ConfirmInventoryCommand',
 
   // Payment Domain
   PAYMENT_REQUESTED: 'PaymentRequested',
@@ -48,6 +49,7 @@ export const EventTypes = {
 const EXPLICIT_TOPIC_MAP = {
   [EventTypes.RELEASE_INVENTORY_COMMAND]: 'foodiego.inventory.events',
   [EventTypes.RESERVE_INVENTORY_COMMAND]: 'foodiego.inventory.events',
+  [EventTypes.CONFIRM_INVENTORY_COMMAND]: 'foodiego.inventory.events',
   [EventTypes.RESERVATION_FAILED]: 'foodiego.inventory.events',
   [EventTypes.INVENTORY_RESERVED]: 'foodiego.inventory.events',
   [EventTypes.INVENTORY_RESERVATION_FAILED]: 'foodiego.inventory.events',

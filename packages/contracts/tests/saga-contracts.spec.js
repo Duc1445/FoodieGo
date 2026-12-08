@@ -18,6 +18,7 @@ describe('Saga Contracts Tests (R3, R4, R5, R6)', () => {
       'OrderStatusChanged',
       'ReserveInventoryCommand',
       'ReleaseInventoryCommand',
+      'ConfirmInventoryCommand',
       'InventoryReserved',
       'InventoryReservationFailed',
       'ReservationFailed',
@@ -54,6 +55,7 @@ describe('Saga Contracts Tests (R3, R4, R5, R6)', () => {
         'ord-1',
         { orderId: 'ord-1', reason: 'CANCELLED' },
       ],
+      [ContractEventTypes.CONFIRM_INVENTORY_COMMAND, 'Order', 'ord-1', { orderId: 'ord-1' }],
       [
         ContractEventTypes.REFUND_PAYMENT_COMMAND,
         'Order',

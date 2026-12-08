@@ -117,6 +117,13 @@ describe('inventory saga commands (R3, R5, R6)', () => {
     expect(stock.get('A').reserved).toBe(0);
   });
 
+  test('a reservation outlives the 30 minute limit the restaurant has to accept', async () => {
+    const { svc, outbox } = setup();
+    await reserve(svc, 'o9', [{ sku: 'A', qty: 1 }]);
+    const minutes = (new Date(outbox[0].expiresAt) - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(30);
+  });
+
   test('legacy {menuItemId, quantity} items are accepted and duplicates merged', async () => {
     const { svc, stock } = setup();
     await reserve(svc, 'o8', [
@@ -124,5 +131,58 @@ describe('inventory saga commands (R3, R5, R6)', () => {
       { sku: 'A', qty: 2 },
     ]);
     expect(stock.get('A').reserved).toBe(3);
+  });
+});
+
+describe('ConfirmInventoryCommand (the restaurant accepted the order)', () => {
+  const confirm = (svc, orderId) => svc.handleConfirmCommand({ orderId }, 'c', 't');
+  const release = (svc, orderId) => svc.handleReleaseCommand({ orderId }, 'c', 't');
+
+  test('sold portions leave the stock for good, and only once', async () => {
+    const { svc, stock, reservations } = setup();
+    await reserve(svc, 'c1', [{ sku: 'A', qty: 2 }]);
+    await confirm(svc, 'c1');
+    await confirm(svc, 'c1'); // redelivery
+    expect(stock.get('A')).toMatchObject({ total: 3, reserved: 0 });
+    expect(reservations.get('c1').status).toBe('CONFIRMED');
+  });
+
+  test('releasing a confirmed order puts the portions back once', async () => {
+    const { svc, stock, reservations } = setup();
+    await reserve(svc, 'c2', [{ sku: 'A', qty: 2 }]);
+    await confirm(svc, 'c2');
+    await release(svc, 'c2');
+    await release(svc, 'c2');
+    expect(stock.get('A')).toMatchObject({ total: 5, reserved: 0 });
+    expect(reservations.get('c2').status).toBe('RELEASED');
+  });
+
+  test('a confirm that arrives after the reservation expired takes the portions again', async () => {
+    const { svc, stock, reservations } = setup();
+    await reserve(svc, 'c3', [{ sku: 'A', qty: 2 }]);
+    reservations.get('c3').status = 'EXPIRED'; // what the expiration worker does
+    stock.get('A').reserved = 0;
+    await confirm(svc, 'c3');
+    expect(stock.get('A')).toMatchObject({ total: 3, reserved: 0 });
+    expect(reservations.get('c3').status).toBe('CONFIRMED');
+  });
+
+  test('a confirm after a release, or for an unknown order, changes nothing', async () => {
+    const { svc, stock, reservations } = setup();
+    await reserve(svc, 'c4', [{ sku: 'A', qty: 2 }]);
+    await release(svc, 'c4');
+    await confirm(svc, 'c4');
+    await confirm(svc, 'never-reserved');
+    expect(stock.get('A')).toMatchObject({ total: 5, reserved: 0 });
+    expect(reservations.get('c4').status).toBe('RELEASED');
+  });
+
+  test('a repeated Reserve on a confirmed order replays InventoryReserved', async () => {
+    const { svc, stock, outbox } = setup();
+    await reserve(svc, 'c5', [{ sku: 'A', qty: 2 }]);
+    await confirm(svc, 'c5');
+    await reserve(svc, 'c5', [{ sku: 'A', qty: 2 }]);
+    expect(outbox.map((e) => e.type)).toEqual(['InventoryReserved', 'InventoryReserved']);
+    expect(stock.get('A')).toMatchObject({ total: 3, reserved: 0 });
   });
 });

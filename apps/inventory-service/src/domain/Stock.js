@@ -44,4 +44,9 @@ export class Stock {
     this.reservedQuantity -= quantity;
     this.totalQuantity -= quantity;
   }
+
+  /** Undo of confirmDeduction. */
+  restock(quantity) {
+    this.totalQuantity += quantity;
+  }
 }

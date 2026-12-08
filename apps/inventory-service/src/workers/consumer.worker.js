@@ -34,6 +34,15 @@ export class ReleaseInventoryCommandConsumer extends InventoryCommandConsumer {
   }
 }
 
+export class ConfirmInventoryCommandConsumer extends InventoryCommandConsumer {
+  getEventType() {
+    return 'ConfirmInventoryCommand';
+  }
+  run(...a) {
+    return this.inventoryService.handleConfirmCommand(...a);
+  }
+}
+
 export async function startConsumers() {
   const inventoryService = new InventoryService();
   const rabbitMQ = new RabbitMQAdapter(
@@ -42,6 +51,7 @@ export async function startConsumers() {
 
   await rabbitMQ.registerConsumer(new ReserveInventoryCommandConsumer(inventoryService), pool);
   await rabbitMQ.registerConsumer(new ReleaseInventoryCommandConsumer(inventoryService), pool);
+  await rabbitMQ.registerConsumer(new ConfirmInventoryCommandConsumer(inventoryService), pool);
 
   logger.info('Event Consumers started successfully');
 }

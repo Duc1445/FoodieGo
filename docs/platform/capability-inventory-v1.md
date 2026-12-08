@@ -11,8 +11,8 @@ The Inventory Service is responsible for tracking and reserving stock for menu i
 **In Scope:**
 * **Reserve Stock:** Temporarily hold stock for a user during the checkout/payment process.
 * **Release Reservation:** Free up reserved stock if payment fails or order is cancelled.
-* **Confirm Deduction:** Permanently deduct stock when payment succeeds.
-* **Expiration Policy:** Automatically release reserved stock if it is not confirmed within a defined TTL (Time-To-Live, e.g., 15 minutes).
+* **Confirm Deduction:** Permanently deduct stock when the restaurant accepts the order.
+* **Expiration Policy:** Automatically release reserved stock if it is not confirmed within a defined TTL (Time-To-Live, 35 minutes by default).
 
 **Out of Scope:**
 * Pricing and catalog management (handled by Restaurant Service).

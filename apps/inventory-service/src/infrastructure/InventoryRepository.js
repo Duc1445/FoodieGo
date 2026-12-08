@@ -7,9 +7,10 @@ export class InventoryRepository {
     this.pool = pool;
   }
 
+  /** Locks the row: reserve, confirm and release of one dish wait for each other, not retry. */
   async getStockBySku(sku, client = this.pool) {
     const result = await client.query(
-      'SELECT stock_item_id, total_quantity, reserved_quantity, version FROM inventory_stock WHERE stock_item_id = $1',
+      'SELECT stock_item_id, total_quantity, reserved_quantity, version FROM inventory_stock WHERE stock_item_id = $1 FOR UPDATE',
       [sku],
     );
     if (result.rows.length === 0) return null;

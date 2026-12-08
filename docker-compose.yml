@@ -202,7 +202,8 @@ services:
       PORT: 3004
       DATABASE_URL: postgresql://${POSTGRES_USER:-foodiego}:${POSTGRES_PASSWORD:-foodiego123}@postgres:5432/${POSTGRES_DB:-foodiego}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
-      RESERVATION_TTL: 900
+      # Seconds. Must outlive the 30 minutes a restaurant has to accept an order.
+      RESERVATION_TTL: 2100
       SERVICE_NAME: inventory-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
     ports:
@@ -234,6 +235,8 @@ services:
       PORT: 3005
       DATABASE_URL: postgresql://${POSTGRES_USER:-foodiego}:${POSTGRES_PASSWORD:-foodiego123}@postgres:5432/${POSTGRES_DB:-foodiego}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-mock-secret}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
       SERVICE_NAME: payment-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
     ports:

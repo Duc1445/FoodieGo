@@ -122,6 +122,11 @@ export class OrderService {
         ...(reason ? { reason: String(reason) } : {}),
       });
 
+      // Accepted means sold: the reservation must no longer expire back into the stock.
+      if (newStatus === OrderStatus.SEARCHING_DRIVER && order.inventory_status === 'RESERVED') {
+        await this._emit(tx, 'ConfirmInventoryCommand', { orderId });
+      }
+
       // Dispatch on SEARCHING_DRIVER, compensations on CANCELLED/FAILED.
       await this.reconcile(tx, orderId, { causationId: actorId });
 

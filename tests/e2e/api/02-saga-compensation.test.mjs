@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { ACCOUNTS } from '../helpers/config.mjs';
+import { ACCOUNTS, SEEDED_IDS } from '../helpers/config.mjs';
 import { loginAccount } from '../helpers/auth.mjs';
+import { queryDb } from '../helpers/docker.mjs';
 import { extractErrorCode, gw, sleep, waitFor } from '../helpers/http.mjs';
 import { pspBody, sendWebhook } from '../helpers/webhook.mjs';
 import {
@@ -646,4 +647,39 @@ test('T5-M07: merchant-accept before payment is authorized -> 409 ORDER_NOT_READ
   assert.equal(res.status, 409, `Expected 409, got ${res.status}: ${res.text}`);
   assert.match(extractErrorCode(res.data), /ORDER_NOT_READY/);
   assert.equal((await getOrder(customer.token, orderId)).order.status, 'CREATED');
+});
+
+test('T5-M08: merchant-accept takes the sold portion out of the stock for good; admin cancel puts it back', async () => {
+  const customer = await loginAccount('customer1');
+  const admin = await loginAccount('admin');
+  const sku = SEEDED_IDS.MENU_ITEM_2; // no other test orders this dish, so its stock is ours
+  const stock = () =>
+    queryDb(
+      `SELECT total_quantity || '/' || reserved_quantity FROM inventory_stock WHERE stock_item_id = '${sku}'`
+    )
+      .split('/')
+      .map(Number);
+  const [total, reserved] = stock();
+
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: sku,
+    paymentMethod: 'CARD',
+  });
+  const reservation = (column) =>
+    queryDb(`SELECT ${column} FROM inventory_reservations WHERE order_id = '${orderId}'`);
+  const reservationIs = (status) =>
+    waitFor(() => reservation('status') === status, { label: `${orderId} stock ${status}` });
+
+  await waitForReady(customer.token, orderId);
+  assert.deepEqual(stock(), [total, reserved + 1]);
+  const minutes = Number(reservation('EXTRACT(EPOCH FROM expires_at - created_at) / 60'));
+  assert.ok(minutes > 30, `restaurant has 30 minutes to accept, stock is held for ${minutes}`);
+
+  await acceptAndSearch(customer.token, orderId);
+  await reservationIs('CONFIRMED');
+  assert.deepEqual(stock(), [total - 1, reserved]);
+
+  assert.equal((await transitionOrder(admin.token, orderId, 'CANCELLED')).status, 200);
+  await reservationIs('RELEASED');
+  assert.deepEqual(stock(), [total, reserved]);
 });

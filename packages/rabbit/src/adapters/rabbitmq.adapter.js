@@ -13,12 +13,25 @@ export class RabbitMQAdapter extends EventPublisher {
     this.exchangesSetup = new Set();
     this.retryManager = new RetryManager();
     this.isClosing = false;
+    this.reconnectDelayMs = 2000;
   }
 
   async connect() {
     if (!this.connection) {
-      this.connection = await amqplib.connect(this.connectionUrl);
+      // After a host reboot services can start before the broker: wait for it
+      // instead of running on without consumers.
+      while (!this.connection) {
+        try {
+          this.connection = await amqplib.connect(this.connectionUrl);
+        } catch (err) {
+          console.error(`[RabbitMQ] Broker not reachable, retrying: ${err.message}`);
+          await new Promise((resolve) => setTimeout(resolve, this.reconnectDelayMs));
+        }
+      }
       this.channel = await this.connection.createConfirmChannel();
+      // One message at a time per consumer. A handler can hold two DB connections,
+      // so an unbounded backlog used to drain the pool and block every handler.
+      await this.channel.prefetch(1);
 
       this.connection.on('error', (err) => {
         console.error('[RabbitMQ] Connection error', err);
@@ -125,13 +138,15 @@ export class RabbitMQAdapter extends EventPublisher {
     let actionData = this.retryManager.getRetryAction(evType, currentAttempt);
 
     // Enforce strict Transient vs Permanent error retry logic
-    const isPermanentError = 
+    const isPermanentError =
       err?.name === 'SchemaValidationError' ||
       err?.name === 'UnknownEventError' ||
       errMessage.includes('violates foreign key constraint');
 
     if (isPermanentError) {
-      console.error(`[RabbitMQ] Permanent error detected (${err?.name || 'ConstraintViolation'}). Routing to DLQ immediately.`);
+      console.error(
+        `[RabbitMQ] Permanent error detected (${err?.name || 'ConstraintViolation'}). Routing to DLQ immediately.`,
+      );
       actionData = { action: 'DLQ' };
     }
 
@@ -153,7 +168,7 @@ export class RabbitMQAdapter extends EventPublisher {
         `,
           [evId, evType, consumerName, eventPayload, errMessage, currentAttempt],
         );
-        
+
         await client.query(
           `UPDATE inbox_events SET status = 'DLQ' WHERE event_id = $1 AND consumer_name = $2`,
           [evId, consumerName],
@@ -302,14 +317,14 @@ export class RabbitMQAdapter extends EventPublisher {
         `,
         [processingDuration, eventId, consumerName],
       );
-      
+
       await client.query('COMMIT');
 
       span.setStatus({ code: SpanStatusCode.OK });
       this.channel.ack(msg);
     } catch (err) {
       await client.query('ROLLBACK');
-      
+
       span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
       span.recordException(err);
       console.error(`[RabbitMQ] Consumer ${consumerName} failed:`, err.message);

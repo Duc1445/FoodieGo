@@ -2,7 +2,7 @@
 
 Requirement-driven, opaque-box end-to-end test suite verifying FoodieGo (`v2_update` R1–R6, R8, R9 + `chat-review-service` `:3006` + `apps/web` `:8080`) exclusively through public HTTP endpoints, Prometheus metrics, Docker container controls, and Playwright browser sessions.
 
-Zero internal imports from `apps/*` or `packages/*`, zero mocks, and zero direct database mutations during test runs.
+Zero internal imports from `apps/*` or `packages/*`, zero mocks, and zero direct database mutations during test runs. One test (`T5-M08`) reads the stock tables through a read-only SQL session.
 
 ---
 
@@ -24,6 +24,7 @@ Zero internal imports from `apps/*` or `packages/*`, zero mocks, and zero direct
      cmd /c pnpm demo:reset
      ```
    - Verify `inventory_stock` rows exist for seeded `menu_items` (e.g. `00000000-0000-4000-6666-000000000001..`). If `inventory_stock` is empty, inventory reservation during checkout will fail with `ReservationFailed`.
+   - Accepted orders use up stock (1,000 per seeded dish). Run `demo:reset` again to refill it.
 
 ---
 
@@ -38,6 +39,7 @@ All defaults align with `docker-compose.yml`:
 | `ORDER_METRICS_URL` | `http://localhost:3003` | `order-service` `/metrics` exposition endpoint |
 | `CHAT_URL` | `http://localhost:3006` | `chat-review-service` direct URL (for internal-token `401` guard check) |
 | `JWT_SECRET` | `supersecretjwtkey` | HS256 signing secret matching Gateway (`R8` negative JWT tests) |
+| `PAYMENT_URL` | `http://localhost:3005` | `payment-service` direct URL (for internal-token `401` guard check) |
 | `WEBHOOK_SECRET` | `mock-secret` | PSP HMAC-SHA256 webhook secret (`R8` webhook tests) |
 | `INTERNAL_SERVICE_TOKEN` | `dev-only-internal-token` | Internal token used solely for negative spoof-strip verification |
 | `ALLOWED_ORIGIN` | `http://localhost:8080` | Allowed CORS origin matching `ALLOWED_ORIGINS` |

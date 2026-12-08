@@ -1,9 +1,11 @@
 // Tracing initialized in index.js
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { logger as l } from '@foodiego/platform-sdk';
+import { requireSecret } from '@foodiego/shared-auth';
 import { logger, metrics } from './context.js';
 
 const app = express();
@@ -17,6 +19,7 @@ app.use(helmet());
 app.use(cors());
 
 // Mount webhook routes BEFORE express.json() because webhooks need express.raw()
+import { webhookSecrets } from './config/secrets.js';
 import { setupWebhookRoutes } from './routes/webhook.routes.js';
 import { PaymentDomainService } from './domain/payment.service.js';
 import { PaymentRepository } from './infrastructure/payment.repository.js';
@@ -26,10 +29,10 @@ import { StripeGateway } from './infrastructure/gateways/stripe.gateway.js';
 import { VNPayGateway } from './infrastructure/gateways/vnpay.gateway.js';
 
 const paymentRepo = new PaymentRepository();
-const secretMapping = {
-  v1: process.env.WEBHOOK_SECRET_V1 || 'mock-secret',
-  default: process.env.WEBHOOK_SECRET || 'mock-secret',
-};
+const secretMapping = webhookSecrets();
+// Throws at startup in production when the token is missing/default.
+const internalToken = requireSecret(process.env.INTERNAL_SERVICE_TOKEN, 'dev-only-internal-token');
+const digest = (v) => crypto.createHash('sha256').update(String(v)).digest();
 
 // Register Gateways
 gatewayRegistry.register('mock', new MockGateway(secretMapping.default, paymentRepo));
@@ -58,9 +61,12 @@ app.use(metrics.httpMiddleware()); // Prometheus metrics (standardized)
 
 // ─── Routes ────────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'payment-service' }));
-// Payment status for an order (the gateway enforces authentication).
+// Payment status for an order. The gateway checks who may read it and adds the internal token.
 app.get('/payments/:orderId', async (req, res, next) => {
   try {
+    const given = req.headers['x-internal-token'];
+    if (typeof given !== 'string' || !crypto.timingSafeEqual(digest(given), digest(internalToken)))
+      return res.status(401).json({ error: 'UNAUTHORIZED' });
     if (!/^[0-9a-f-]{36}$/i.test(req.params.orderId))
       return res.status(404).json({ error: 'NOT_FOUND' });
     const p = await paymentRepo.getPaymentByOrderId(req.params.orderId);

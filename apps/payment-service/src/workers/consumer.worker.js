@@ -5,6 +5,7 @@ import { gatewayRegistry } from '../infrastructure/gateways/gateway.registry.js'
 import { MockGateway } from '../infrastructure/gateways/mock.gateway.js';
 import { StripeGateway } from '../infrastructure/gateways/stripe.gateway.js';
 import { VNPayGateway } from '../infrastructure/gateways/vnpay.gateway.js';
+import { webhookSecrets } from '../config/secrets.js';
 import { logger } from '../context.js';
 import pool from '../config/database.js';
 
@@ -79,8 +80,7 @@ export async function startConsumers() {
   const paymentRepo = new PaymentRepository();
 
   // Re-register for standalone worker script if needed, though they run in same process
-  const webhookSecret = process.env.WEBHOOK_SECRET || 'mock-secret';
-  gatewayRegistry.register('mock', new MockGateway(webhookSecret, paymentRepo));
+  gatewayRegistry.register('mock', new MockGateway(webhookSecrets().default, paymentRepo));
   gatewayRegistry.register('stripe', new StripeGateway('sk_test_123'));
   gatewayRegistry.register('vnpay', new VNPayGateway('VNPAY', 'vnpay-secret'));
 

@@ -141,7 +141,10 @@ export function createApp({
   app.get(
     '/api/v1/payments/:orderId',
     canReadOrder,
-    proxy(payment, { pathRewrite: { '^/api/v1': '' } }),
+    proxy(payment, {
+      pathRewrite: { '^/api/v1': '' },
+      headers: { 'x-internal-token': internalToken },
+    }),
   );
 
   // Dashboard aggregation across identity, restaurant and order services.

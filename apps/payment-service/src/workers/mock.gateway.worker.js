@@ -1,13 +1,13 @@
 import pool from '../config/database.js';
+import { webhookSecrets } from '../config/secrets.js';
 import { logger } from '../context.js';
 import { MockGateway } from '../infrastructure/gateways/mock.gateway.js';
 
 export async function startMockGatewayWorker() {
   const POLLING_INTERVAL = parseInt(process.env.MOCK_GATEWAY_POLLING_INTERVAL || '1000', 10);
-  const webhookSecret = process.env.WEBHOOK_SECRET || 'mock-secret';
 
   // Create an instance just to reuse the payload generator
-  const mockGateway = new MockGateway(webhookSecret, null);
+  const mockGateway = new MockGateway(webhookSecrets().default, null);
 
   setInterval(async () => {
     const client = await pool.connect();

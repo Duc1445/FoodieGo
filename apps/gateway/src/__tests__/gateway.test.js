@@ -267,9 +267,12 @@ test('upstream CORS headers never override the gateway allow-list', async () => 
 });
 
 test('GET /payments/:orderId is proxied without /api/v1, only if the caller may read the order', async () => {
-  const ok = await call('/api/v1/payments/o-1', { headers: bearer() });
+  const ok = await call('/api/v1/payments/o-1', {
+    headers: { ...bearer(), 'x-internal-token': 'evil' },
+  });
   expect(ok.status).toBe(200);
   expect(seen.url).toBe('/payments/o-1');
+  expect(seen.headers['x-internal-token']).toBe('tkn');
   const denied = await call('/api/v1/payments/denied', { headers: bearer() });
   expect(denied.status).toBe(403);
   expect(seen.url).toBe('/api/v1/orders/denied');

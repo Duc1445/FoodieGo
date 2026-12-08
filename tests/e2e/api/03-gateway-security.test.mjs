@@ -9,7 +9,7 @@ import {
   buildWrongSecretJwt,
   loginAccount,
 } from '../helpers/auth.mjs';
-import { gw } from '../helpers/http.mjs';
+import { gw, request } from '../helpers/http.mjs';
 import {
   acceptAndSearch,
   acceptDeliveryForOrder,
@@ -19,6 +19,7 @@ import {
   transitionOrder,
   updateDeliveryStatus,
   waitForOrderStatus,
+  waitForPaymentStatus,
 } from '../helpers/fixtures.mjs';
 
 test('T1-F5-1: Valid CUSTOMER JWT accesses /api/v1/orders and creates checkout 201', async () => {
@@ -203,4 +204,18 @@ test('T3-P14: Gateway CORS x Web :8080 Origin — allowed origin accepted while 
   });
   // The browser blocks the response: no allow-origin header, and never '*'.
   assert.equal(bad.headers.get('access-control-allow-origin'), null);
+});
+
+test('T3-P15: payment-service :3005 refuses a payment read without the internal token; the owner reads it through the gateway', async () => {
+  const customer = await loginAccount('customer1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await waitForPaymentStatus(customer.token, orderId, 'AUTHORIZED');
+  for (const headers of [{}, { 'X-Internal-Token': 'wrong' }]) {
+    const direct = await request(CONFIG.PAYMENT_URL, `/payments/${orderId}`, { headers });
+    assert.equal(direct.status, 401, direct.text);
+  }
 });

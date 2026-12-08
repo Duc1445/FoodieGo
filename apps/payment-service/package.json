@@ -12,6 +12,7 @@
   "dependencies": {
     "@foodiego/core": "workspace:*",
     "@foodiego/platform-sdk": "workspace:*",
+    "@foodiego/shared-auth": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/auto-instrumentations-node": "^0.78.0",
     "@opentelemetry/core": "^2.9.0",

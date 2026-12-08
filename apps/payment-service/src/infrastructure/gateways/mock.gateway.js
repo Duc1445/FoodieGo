@@ -18,7 +18,7 @@ import { signWebhook } from '../../domain/webhook-signature.js';
 export class MockGateway extends IPaymentGateway {
   constructor(webhookSecret, repository) {
     super();
-    this.webhookSecret = webhookSecret || 'mock-secret';
+    this.webhookSecret = webhookSecret;
     this.repository = repository;
   }
 

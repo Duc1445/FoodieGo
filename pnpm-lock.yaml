@@ -381,6 +381,9 @@ importers:
       '@foodiego/rabbit':
         specifier: workspace:*
         version: link:../../packages/rabbit
+      '@foodiego/shared-auth':
+        specifier: workspace:*
+        version: link:../../packages/shared-auth
       '@foodiego/tracing':
         specifier: workspace:*
         version: link:../../packages/otel

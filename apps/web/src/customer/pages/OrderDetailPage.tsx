@@ -32,7 +32,8 @@ export function OrderDetailPage() {
     queryKey: ['order', id],
     queryFn: () => OrderAPI.getOrderDetail(id!),
     enabled: !!id,
-    retry: false
+    retry: false,
+    refetchInterval: 5000,
   });
 
   const { data: restaurant, isLoading: isLoadingRestaurant } = useQuery({

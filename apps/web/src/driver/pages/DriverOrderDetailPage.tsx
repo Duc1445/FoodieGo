@@ -27,7 +27,8 @@ export function DriverOrderDetailPage() {
     queryKey: ['driver-order', id],
     queryFn: () => OrderAPI.getOrderDetail(id!),
     enabled: !!id,
-    retry: false
+    retry: false,
+    refetchInterval: 5000,
   });
 
   const { data: restaurant } = useQuery({

@@ -24,7 +24,8 @@ export function MerchantOrderDetailPage() {
     queryKey: ['merchant-order', id],
     queryFn: () => OrderAPI.getOrderDetail(id!),
     enabled: !!id,
-    retry: false
+    retry: false,
+    refetchInterval: 5000,
   });
 
   const isLoading = isLoadingOrder;

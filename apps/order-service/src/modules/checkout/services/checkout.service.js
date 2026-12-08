@@ -70,6 +70,7 @@ export class CheckoutService {
 
     const voucherCodes = payload.voucherCodes || (payload.voucherCode ? [payload.voucherCode] : []);
 
+    let validatedPromotions = [];
     if (voucherCodes.length > 0) {
       const validation = await promotionService.validateMultipleVouchers(
         voucherCodes,
@@ -88,8 +89,7 @@ export class CheckoutService {
           pricingContext.tax,
       );
 
-      // Store validated promotions to record usage later
-      payload._validatedPromotions = validation.promotions;
+      validatedPromotions = validation.promotions;
     }
 
     // 6. Every order starts CREATED; it waits there for stock, payment and the restaurant.
@@ -125,6 +125,7 @@ export class CheckoutService {
         },
       },
       payload,
+      validatedPromotions,
     );
 
     // 8. Clear Cart after successful checkout

@@ -12,7 +12,7 @@ export class CheckoutRepository {
   /**
    * Generates a request hash to check for payload changes on retry
    */
-  _generateHash(userId, { _validatedPromotions, ...payload }) {
+  _generateHash(userId, payload) {
     return crypto
       .createHash('sha256')
       .update(JSON.stringify([userId, payload]))
@@ -37,7 +37,7 @@ export class CheckoutRepository {
   /**
    * Saves an order and outbox events in a single transaction with Idempotency
    */
-  async createOrderWithOutbox(order, orderItems, outboxEvent, rawPayload) {
+  async createOrderWithOutbox(order, orderItems, outboxEvent, rawPayload, promotions = []) {
     const client = await pool.connect();
     try {
       const requestHash = this._generateHash(order.userId, rawPayload);
@@ -116,21 +116,19 @@ export class CheckoutRepository {
       }
 
       // 4. Insert Promotion Usages if any
-      if (rawPayload._validatedPromotions && rawPayload._validatedPromotions.length > 0) {
-        for (const vp of rawPayload._validatedPromotions) {
-          await client.query(
-            `
-            INSERT INTO promotion_usages (promotion_id, user_id, order_id, discount_value)
-            VALUES ($1, $2, $3, $4)
-            `,
-            [vp.promotion.id, order.userId, orderId, vp.discountAmount],
-          );
+      for (const vp of promotions) {
+        await client.query(
+          `
+          INSERT INTO promotion_usages (promotion_id, user_id, order_id, discount_value)
+          VALUES ($1, $2, $3, $4)
+          `,
+          [vp.promotion.id, order.userId, orderId, vp.discountAmount],
+        );
 
-          await client.query(
-            `UPDATE promotions SET usage_count = usage_count + 1, updated_at = NOW() WHERE id = $1`,
-            [vp.promotion.id],
-          );
-        }
+        await client.query(
+          `UPDATE promotions SET usage_count = usage_count + 1, updated_at = NOW() WHERE id = $1`,
+          [vp.promotion.id],
+        );
       }
 
       // 5. Insert Outbox Event with Full Metadata

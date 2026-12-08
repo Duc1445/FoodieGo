@@ -132,6 +132,15 @@ test('T2-F12-4: Invalid/expired promo voucher rejected cleanly at checkout witho
   );
 });
 
+test('Checkout ignores promotions the client puts in the body', async () => {
+  const customer = await loginAccount('customer1');
+  // Recording this unknown promotion would break its foreign key, so a 201 proves it was never used.
+  const result = await addToCartAndCheckout(customer.token, {
+    extraBody: { _validatedPromotions: [{ promotion: { id: crypto.randomUUID() }, discountAmount: 1 }] },
+  });
+  assert.equal(result.status, 201);
+});
+
 test('T2-F12-5: Unauthenticated browse of /api/v1/restaurants and /api/v1/menus/items remains accessible (200)', async () => {
   const r = await gw('GET', '/api/v1/restaurants');
   const m = await gw('GET', '/api/v1/menus/items');

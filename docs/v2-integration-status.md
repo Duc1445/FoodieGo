@@ -32,7 +32,7 @@ Chạy ngày 08/12/2026 trên stack Docker Compose ở máy phát triển.
 
 | Bộ kiểm thử | Đạt |
 |---|---|
-| API (`tests/e2e/api`) | 111/111 |
+| API (`tests/e2e/api`) | 112/112 |
 | Thử sự cố (`tests/e2e/destructive`) | 7/7 |
 | Trình duyệt (Playwright, Chrome) | 12/12 |
 | Unit order-service | 93/93 |

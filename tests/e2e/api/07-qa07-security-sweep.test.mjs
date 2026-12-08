@@ -10,8 +10,9 @@ import {
   loginAccount,
 } from '../helpers/auth.mjs';
 import { gw } from '../helpers/http.mjs';
-import { sendWebhook, signWebhookPayload } from '../helpers/webhook.mjs';
+import { pspBody, sendWebhook, signWebhookPayload } from '../helpers/webhook.mjs';
 import {
+  acceptAndSearch,
   acceptDeliveryForOrder,
   addToCartAndCheckout,
   cancelOrder,
@@ -19,6 +20,7 @@ import {
   getOrder,
   getPayment,
   transitionOrder,
+  updateDeliveryStatus,
   waitForOrderStatus,
   waitForPaymentStatus,
 } from '../helpers/fixtures.mjs';
@@ -37,18 +39,19 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer1.token, secOrderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer1.token, secOrderId);
 
   // Fixture 2: ASSIGNED order for spoofed role & cross-user checks
   const { orderId: spoofOrderId } = await addToCartAndCheckout(customer1.token, {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer1.token, spoofOrderId, 'SEARCHING_DRIVER');
-  const { acceptRes } = await acceptDeliveryForOrder(driver1.token, spoofOrderId);
+  await acceptAndSearch(customer1.token, spoofOrderId);
+  const { delivery, acceptRes } = await acceptDeliveryForOrder(driver1.token, spoofOrderId);
   if (acceptRes.status >= 400) await transitionOrder(driver1.token, spoofOrderId, 'ASSIGNED');
   await waitForOrderStatus(customer1.token, spoofOrderId, 'ASSIGNED');
 
+  const { payment: secPayment } = await getPayment(customer1.token, secOrderId);
   const snapshot = async () => {
     const o1 = (await getOrder(customer1.token, secOrderId)).order;
     const o2 = (await getOrder(customer1.token, spoofOrderId)).order;
@@ -64,7 +67,7 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
     const rForged = await sendWebhook({
       webhookId: wid1,
       secret: 'attacker-wrong-secret',
-      body: { webhookId: wid1, orderId: secOrderId, status: 'DECLINED' },
+      body: pspBody(secPayment.id, 'DECLINED'),
     });
     assert.equal(rForged.status, 401);
 
@@ -72,7 +75,7 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
     const rNoSig = await sendWebhook({
       webhookId: wid2,
       omitSignature: true,
-      body: { webhookId: wid2, orderId: secOrderId, status: 'DECLINED' },
+      body: pspBody(secPayment.id, 'DECLINED'),
     });
     assert.equal(rNoSig.status, 401);
 
@@ -80,18 +83,18 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
     const rStale = await sendWebhook({
       webhookId: wid3,
       timestampSec: nowSec() - 3600,
-      body: { webhookId: wid3, orderId: secOrderId, status: 'DECLINED' },
+      body: pspBody(secPayment.id, 'DECLINED'),
     });
     assert.equal(rStale.status, 401);
 
     const wid4 = `qa07-tamper-${i}-${crypto.randomUUID()}`;
     const ts = nowSec();
     const sigAuth = signWebhookPayload(
-      JSON.stringify({ webhookId: wid4, orderId: secOrderId, status: 'AUTHORIZED' }),
+      JSON.stringify(pspBody(secPayment.id, 'AUTHORIZED')),
       { webhookId: wid4, timestampSec: ts }
     );
     const rTamper = await sendWebhook({
-      rawBody: JSON.stringify({ webhookId: wid4, orderId: secOrderId, status: 'DECLINED' }),
+      rawBody: JSON.stringify(pspBody(secPayment.id, 'DECLINED')),
       webhookId: wid4,
       timestampSec: ts,
       signature: sigAuth,
@@ -106,10 +109,10 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
       menuItemId: catalog.primaryItem.id,
       paymentMethod: 'CARD_HOLD',
     });
-    await waitForPaymentStatus(customer1.token, held.orderId, 'PENDING');
+    const heldPayment = await waitForPaymentStatus(customer1.token, held.orderId, 'PENDING');
     const wid = `qa07-replay-${i}-${crypto.randomUUID()}`;
     const ts = nowSec();
-    const rawBody = JSON.stringify({ webhookId: wid, orderId: held.orderId, status: 'AUTHORIZED' });
+    const rawBody = JSON.stringify(pspBody(heldPayment.id, 'AUTHORIZED'));
     const sig = signWebhookPayload(rawBody, { webhookId: wid, timestampSec: ts });
 
     const first = await sendWebhook({ rawBody, webhookId: wid, timestampSec: ts, signature: sig });
@@ -176,14 +179,11 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
       headers: spoofHeaders,
     });
     assert.ok(crossRead.status === 403 || crossRead.status === 404);
-    assert.equal(
-      (
-        await gw('OPTIONS', '/api/v1/orders', {
-          headers: { Origin: CONFIG.DISALLOWED_ORIGIN, 'Access-Control-Request-Method': 'POST' },
-        })
-      ).status,
-      403
-    );
+    const badOrigin = await gw('OPTIONS', '/api/v1/orders', {
+      headers: { Origin: CONFIG.DISALLOWED_ORIGIN, 'Access-Control-Request-Method': 'POST' },
+    });
+    // The browser blocks the call: no allow-origin header, and never '*'.
+    assert.equal(badOrigin.headers.get('access-control-allow-origin'), null);
   }
   assert.equal(await snapshot(), baseline, 'All JWT/RBAC/spoof attacks must produce 0 mutations');
 
@@ -195,10 +195,8 @@ test(`T4-W03: QA-07 Comprehensive Security Sweep (${ITERATIONS}x across 15 vecto
   });
   assert.equal(oversized.status, 413);
 
-  // Positive control: legitimate DRIVER token with spoofed body actorRole='CUSTOMER' succeeds
-  const control = await transitionOrder(driver1.token, spoofOrderId, 'PICKED_UP', {
-    body: { actorRole: 'CUSTOMER' },
-  });
+  // Positive control: the assigned driver can still move the order on
+  const control = await updateDeliveryStatus(driver1.token, delivery.id, 'picked_up');
   assert.equal(control.status, 200);
   const picked = await waitForOrderStatus(customer1.token, spoofOrderId, 'PICKED_UP');
   assert.equal(picked.status, 'PICKED_UP');

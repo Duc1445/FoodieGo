@@ -19,6 +19,7 @@ export function normalizeOrder(rawOrder) {
     driverId: o.driverId || o.driver_id || o.assignedDriverId || o.assigned_driver_id || null,
     paymentStatus: o.paymentStatus || o.payment_status || null,
     inventoryStatus: o.inventoryStatus || o.inventory_status || null,
+    merchantAcceptedAt: o.merchantAcceptedAt || o.merchant_accepted_at || null,
     failureReason: o.failureReason || o.failure_reason || null,
     history: Array.isArray(o.history) ? o.history : [],
   };
@@ -223,6 +224,51 @@ export async function waitForOrderStatus(
   );
 }
 
+/** Order sits in CREATED with payment AUTHORIZED + stock RESERVED (COD/cash: stock only), waiting for the restaurant. */
+export async function waitForReady(token, orderId, { cod = false, timeoutMs = 20_000 } = {}) {
+  return waitFor(
+    async () => {
+      const { res, order } = await getOrder(token, orderId);
+      if (res.status !== 200 || !order) return false;
+      if (order.status !== 'CREATED') return false;
+      if (order.inventoryStatus !== 'RESERVED') return false;
+      if (!cod && order.paymentStatus !== 'AUTHORIZED') return false;
+      return order;
+    },
+    { timeoutMs, intervalMs: 150, label: `order ${orderId} ready (CREATED/AUTHORIZED/RESERVED)` }
+  );
+}
+
+/** POST merchant-accept; returns the raw gateway response. */
+export function merchantAccept(token, orderId) {
+  return gw('POST', `/api/v1/orders/${orderId}/merchant-accept`, { token, body: {} });
+}
+
+export function merchantReject(token, orderId, reason) {
+  return gw('POST', `/api/v1/orders/${orderId}/merchant-reject`, {
+    token,
+    body: reason ? { reason } : {},
+  });
+}
+
+/** Session key of the merchant who owns the restaurant (admin when none matches). */
+export function merchantKeyFor(restaurantId) {
+  return (
+    ['merchant1', 'merchant2'].find((k) => ACCOUNTS[k].restaurantId === restaurantId) || 'admin'
+  );
+}
+
+/** waitForReady -> accept as the owning merchant -> wait SEARCHING_DRIVER. */
+export async function acceptAndSearch(customerToken, orderId, { cod = false } = {}) {
+  const ready = await waitForReady(customerToken, orderId, { cod });
+  const merchant = await loginAccount(merchantKeyFor(ready.restaurantId));
+  const res = await merchantAccept(merchant.token, orderId);
+  if (res.status !== 200) {
+    throw new Error(`merchant-accept failed: status=${res.status} body=${res.text}`);
+  }
+  return waitForOrderStatus(customerToken, orderId, 'SEARCHING_DRIVER', { timeoutMs: 15_000 });
+}
+
 export async function getPayment(token, orderId) {
   const res = await gw('GET', `/api/v1/payments/${orderId}`, { token });
   return {
@@ -326,8 +372,8 @@ export async function updateDeliveryStatus(driverToken, deliveryId, status) {
   });
 }
 
-export async function advanceOrderToDelivered({ customerToken, driverToken, orderId }) {
-  await waitForOrderStatus(customerToken, orderId, 'SEARCHING_DRIVER', { timeoutMs: 15_000 });
+export async function advanceOrderToDelivered({ customerToken, driverToken, orderId, cod = false }) {
+  await acceptAndSearch(customerToken, orderId, { cod });
   const { delivery, acceptRes } = await acceptDeliveryForOrder(driverToken, orderId);
   if (acceptRes.status >= 400) {
     const tr = await transitionOrder(driverToken, orderId, 'ASSIGNED');
@@ -385,6 +431,7 @@ export async function createAndDeliverOrder({
     customerToken: customerSession.token,
     driverToken: driverSession.token,
     orderId: checkout.orderId,
+    cod: ['COD', 'CASH'].includes(String(paymentMethod).toUpperCase()),
   });
 
   return {

@@ -14,6 +14,15 @@ export function signWebhookPayload(
   return crypto.createHmac('sha256', secret).update(payloadToSign).digest('hex');
 }
 
+/** Body the PSP really sends: it refers to the payment id, not the order id. */
+export function pspBody(paymentId, status, extra = {}) {
+  return {
+    event: 'payment.updated',
+    data: { tx_id: `tx-${crypto.randomUUID()}`, reference: paymentId, status },
+    ...extra,
+  };
+}
+
 export async function sendWebhook({
   rawBody,
   body,

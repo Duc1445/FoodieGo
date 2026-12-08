@@ -34,9 +34,11 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await loginCustomerUI(customerPage);
       const orderId = await customerPlaceOrderViaUI(customerPage, { paymentMethod: 'card' });
 
-      // Wait for saga to settle to SEARCHING_DRIVER
-      await expect(customerPage.getByText(/SEARCHING_DRIVER|Searching Driver/i).first()).toBeVisible({
-        timeout: 20_000,
+      // Saga settles but the order STAYS CREATED until the restaurant accepts
+      await expect(customerPage.getByText(/CREATED|Created/).first()).toBeVisible({ timeout: 20_000 });
+      await expect(customerPage.getByText(/SEARCHING_DRIVER|Searching Driver/i)).toHaveCount(0);
+      await expect(customerPage.getByRole('button', { name: /Cancel Order/i }).first()).toBeVisible({
+        timeout: 10_000,
       });
       await expect(customerPage.getByText(/MERCHANT_ACCEPTED|READY_FOR_PICKUP|RESERVED/i)).toHaveCount(0);
 
@@ -48,9 +50,27 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await loginMerchantUI(merchantPage);
       await merchantPage.goto(`${WEB_URL}/merchant/orders/${orderId}`);
       await expect(merchantPage.getByText(`Order #${orderId.slice(0, 8)}`)).toBeVisible({ timeout: 15_000 });
+      await expect(merchantPage.getByText(/CREATED|Created/).first()).toBeVisible({ timeout: 15_000 });
+
+      // Driver must not see the order before the restaurant accepts
+      await loginDriverUI(driverPage);
+      await driverPage.goto(`${WEB_URL}/driver/available`);
+      await expect(driverPage.getByText(`Order #${orderId.slice(0, 8)}`)).toHaveCount(0);
+
+      // Merchant accepts (data-testid merchant-accept) -> SEARCHING_DRIVER
+      const acceptBtn = merchantPage.getByTestId('merchant-accept');
+      await expect(acceptBtn).toBeVisible({ timeout: 15_000 });
+      await acceptBtn.click();
       await expect(merchantPage.getByText(/SEARCHING_DRIVER|Searching Driver/i).first()).toBeVisible({
         timeout: 15_000,
       });
+
+      // Customer can no longer cancel once accepted
+      await customerPage.reload();
+      await expect(customerPage.getByText(/SEARCHING_DRIVER|Searching Driver/i).first()).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(customerPage.getByRole('button', { name: /Cancel Order/i })).toHaveCount(0);
 
       // T1-F11-2: Merchant sees customer chat and replies
       await expect(merchantPage.getByText(custMsg).first()).toBeVisible({ timeout: 15_000 });
@@ -58,14 +78,13 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await sendChatMessageUI(merchantPage, merchMsg);
 
       // T1-F10-3: Driver logs in on :8080/driver/login, accepts order, picks up, and chats
-      await loginDriverUI(driverPage);
       await driverPage.goto(`${WEB_URL}/driver/available`);
       const orderShort = `Order #${orderId.slice(0, 8)}`;
       await expect(driverPage.getByText(orderShort).first()).toBeVisible({ timeout: 20_000 });
 
       const targetCard = driverPage.locator('div').filter({ hasText: orderShort }).filter({
         has: driverPage.getByRole('button', { name: /Accept Order/i }),
-      }).first();
+      }).last();
       await targetCard.getByRole('button', { name: /Accept Order/i }).click();
       await driverPage.waitForURL('**/driver/active', { timeout: 15_000 });
 
@@ -142,14 +161,12 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
     }
   });
 
-  test('T1-F10-5: Customer cancels eligible SEARCHING_DRIVER order in UI and sees CANCELLED badge', async ({
+  test('T1-F10-5: Customer cancels ready CREATED (not yet accepted) order in UI and sees CANCELLED badge', async ({
     page,
   }) => {
     await loginCustomerUI(page);
     const orderId = await customerPlaceOrderViaUI(page, { paymentMethod: 'card' });
-    await expect(page.getByText(/SEARCHING_DRIVER|Searching Driver/i).first()).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(page.getByText(/CREATED|Created/).first()).toBeVisible({ timeout: 20_000 });
 
     const cancelBtn = page.getByRole('button', { name: /Cancel Order/i }).first();
     await expect(cancelBtn).toBeVisible({ timeout: 10_000 });

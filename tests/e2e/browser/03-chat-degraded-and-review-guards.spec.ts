@@ -17,11 +17,20 @@ import {
 
 async function apiDeliverOrder(orderId: string): Promise<void> {
   const driverToken = await apiLogin(SEEDED.DRIVER_1_EMAIL);
-  const delRes = await fetch(`${GATEWAY_URL}/api/v1/delivery/order/${orderId}`, {
-    headers: { Authorization: `Bearer ${driverToken}` },
-  });
-  const delJson = (await delRes.json()) as { data?: { id?: string } };
-  const deliveryId = delJson.data?.id;
+  const merchantToken = await apiLogin(SEEDED.MERCHANT_1_EMAIL);
+  // The delivery exists only after payment and the restaurant's acceptance.
+  let deliveryId: string | undefined;
+  for (let i = 0; i < 30 && !deliveryId; i += 1) {
+    await fetch(`${GATEWAY_URL}/api/v1/orders/${orderId}/merchant-accept`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${merchantToken}` },
+    });
+    const delRes = await fetch(`${GATEWAY_URL}/api/v1/delivery/order/${orderId}`, {
+      headers: { Authorization: `Bearer ${driverToken}` },
+    });
+    deliveryId = ((await delRes.json()) as { data?: { id?: string } }).data?.id;
+    if (!deliveryId) await new Promise((r) => setTimeout(r, 500));
+  }
   if (!deliveryId) {
     throw new Error(`No delivery found for order ${orderId}`);
   }

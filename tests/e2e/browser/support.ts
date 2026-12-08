@@ -87,27 +87,25 @@ export async function customerPlaceOrderViaUI(
   { paymentMethod = 'card' }: { paymentMethod?: 'cash' | 'card' | 'wallet' } = {}
 ): Promise<string> {
   await page.goto(`${WEB_URL}/`);
-  const restLink = page.locator(`a[href="/restaurant/${SEEDED.RESTAURANT_1}"]`).first();
-  if ((await restLink.count()) > 0) {
-    await restLink.click();
-  } else {
-    await page.locator('a[href^="/restaurant/"]').first().click();
-  }
+  await page.locator(`a[href="/restaurant/${SEEDED.RESTAURANT_1}"]`).first().click();
+  await page.waitForURL(`**/restaurant/${SEEDED.RESTAURANT_1}`);
 
   await page.locator('a[href^="/food/"]').first().waitFor({ state: 'visible', timeout: 15_000 });
   await page.locator('a[href^="/food/"]').first().click();
 
-  await page.getByRole('button', { name: /Add to Cart/i }).click();
-  await page.waitForTimeout(400);
+  const [cartRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/cart/items') && !['GET', 'OPTIONS'].includes(r.request().method())),
+    page.getByRole('button', { name: /Add to Cart/i }).click(),
+  ]);
+  expect(cartRes.ok(), `add to cart: ${cartRes.status()}`).toBe(true);
 
   await page.goto(`${WEB_URL}/cart`);
   await page.getByRole('button', { name: /Checkout/i }).first().click();
   await page.waitForURL('**/checkout', { timeout: 15_000 });
 
-  const paymentRadio = page.locator(`input[name="payment"][value="${paymentMethod}"]`);
-  if ((await paymentRadio.count()) > 0) {
-    await paymentRadio.check();
-  }
+  // Saved address loads asynchronously; submitting before it is selected is a validation error.
+  await expect(page.getByRole('radio', { name: /Default/ })).toBeChecked({ timeout: 15_000 });
+  await page.locator(`input[name="payment"][value="${paymentMethod}"]`).check();
 
   const placeOrderBtn = page.getByRole('button', { name: /Place Order/i });
   await expect(placeOrderBtn).toBeEnabled({ timeout: 15_000 });

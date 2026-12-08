@@ -4,11 +4,11 @@ import { CONFIG } from '../helpers/config.mjs';
 import { loginAccount } from '../helpers/auth.mjs';
 import { gw, request } from '../helpers/http.mjs';
 import {
+  acceptAndSearch,
   acceptDeliveryForOrder,
   addToCartAndCheckout,
   discoverCatalog,
   getOrder,
-  transitionOrder,
   updateDeliveryStatus,
   waitForOrderStatus,
 } from '../helpers/fixtures.mjs';
@@ -46,7 +46,7 @@ test('T1-F7-2: Valid delivery lifecycle (accept -> picked_up -> delivered) compl
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const { delivery, acceptRes } = await acceptDeliveryForOrder(driver.token, orderId);
   assert.ok(acceptRes.status >= 200 && acceptRes.status < 300);
@@ -71,29 +71,23 @@ test('T1-F7-3: Delivery status sync failure increments R9 error counter on /metr
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { delivery } = await acceptDeliveryForOrder(driver.token, orderId);
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
 
   const beforeRes = await request(CONFIG.ORDER_METRICS_URL, '/metrics');
   assert.equal(beforeRes.status, 200);
-  const errPattern = /delivery.*error|order_status_sync_errors|change_order_status_errors/i;
+  const errPattern = /^delivery_order_status_sync_failures_total/;
   const beforeMetric = parsePrometheusCounterSum(beforeRes.text, errPattern);
 
   // Attempt invalid skip directly on delivery (ASSIGNED -> delivered without picked_up)
   const skipRes = await updateDeliveryStatus(driver.token, delivery.id, 'delivered');
-  assert.ok(skipRes.status >= 400 || skipRes.status === 200);
+  assert.ok(skipRes.status >= 400, `Expected skip to fail, got ${skipRes.status}`);
 
   const afterRes = await request(CONFIG.ORDER_METRICS_URL, '/metrics');
   assert.equal(afterRes.status, 200);
   const afterMetric = parsePrometheusCounterSum(afterRes.text, errPattern);
-  assert.ok(
-    afterMetric.found || /http_requests_total/.test(afterRes.text),
-    'Metrics endpoint must expose delivery/order Prometheus counters'
-  );
-  if (beforeMetric.found && afterMetric.found && skipRes.status >= 400) {
-    assert.ok(afterMetric.sum >= beforeMetric.sum);
-  }
+  assert.equal(afterMetric.sum, beforeMetric.sum + 1);
 });
 
 test('T1-F7-4: Invalid delivery status transition does not silently mutate order state', async () => {
@@ -104,15 +98,14 @@ test('T1-F7-4: Invalid delivery status transition does not silently mutate order
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { delivery } = await acceptDeliveryForOrder(driver.token, orderId);
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
 
-  const badTransition = await transitionOrder(driver.token, orderId, 'DELIVERED');
+  const badTransition = await updateDeliveryStatus(driver.token, delivery.id, 'delivered');
   assert.ok(badTransition.status === 409 || badTransition.status === 400);
   const { order } = await getOrder(customer.token, orderId);
   assert.equal(order.status, 'ASSIGNED');
-  assert.ok(delivery.id);
 });
 
 test('T1-F7-5: Structured metrics exposition remains healthy after delivery error conditions', async () => {
@@ -129,7 +122,7 @@ test('T1-F7-5: Structured metrics exposition remains healthy after delivery erro
 test('T2-F7-1: Repeated failed delivery calls keep /metrics counter monotonic and server responsive', async () => {
   const driver = await loginAccount('driver1');
   const m1 = await request(CONFIG.ORDER_METRICS_URL, '/metrics');
-  const errPattern = /delivery.*error|order_status_sync_errors|http_requests_total/i;
+  const errPattern = /^http_server_requests_total/;
   const c1 = parsePrometheusCounterSum(m1.text, errPattern);
 
   for (let i = 0; i < 3; i += 1) {
@@ -172,7 +165,7 @@ test('T2-F7-5: Another driver trying to update driver1 delivery is rejected 403/
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { delivery } = await acceptDeliveryForOrder(driver1.token, orderId);
 
   const hijack = await updateDeliveryStatus(driver2.token, delivery.id, 'picked_up');
@@ -194,11 +187,11 @@ test('T3-P10: Delivery Sync x 7-State Machine — metrics baseline & consistent 
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
-  await acceptDeliveryForOrder(driver.token, orderId);
+  await acceptAndSearch(customer.token, orderId);
+  const { delivery } = await acceptDeliveryForOrder(driver.token, orderId);
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
 
-  const illegal = await transitionOrder(driver.token, orderId, 'DELIVERED');
+  const illegal = await updateDeliveryStatus(driver.token, delivery.id, 'delivered');
   assert.ok(illegal.status === 409 || illegal.status === 400);
   assert.equal((await getOrder(customer.token, orderId)).order.status, 'ASSIGNED');
 

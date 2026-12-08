@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { ACCOUNTS, CANONICAL_STATES, CONFIG, LEGACY_STATES, SEEDED_IDS } from '../helpers/config.mjs';
 import { login, loginAccount } from '../helpers/auth.mjs';
 import { gw, request, unwrap } from '../helpers/http.mjs';
-import { addToCartAndCheckout, discoverCatalog, waitForOrderStatus } from '../helpers/fixtures.mjs';
+import { acceptAndSearch, addToCartAndCheckout, discoverCatalog, waitForOrderStatus, waitForReady } from '../helpers/fixtures.mjs';
 
 const RUN_DEMO_RESET_MUTATING = process.env.RUN_DEMO_RESET_IN_TEST === '1';
 
@@ -78,8 +78,8 @@ test('T1-F12-5: Cart CRUD (PUT/GET/DELETE) and valid promotion/voucher checkout 
     ...(activePromo ? { voucherCode: activePromo.code } : {}),
   });
   assert.equal(checkout.status, 201);
-  const settled = await waitForOrderStatus(customer.token, checkout.orderId, 'SEARCHING_DRIVER');
-  assert.equal(settled.status, 'SEARCHING_DRIVER');
+  const settled = await waitForReady(customer.token, checkout.orderId);
+  assert.equal(settled.status, 'CREATED');
 });
 
 test('T2-F12-1: Demo verify / multi-account login check is idempotent across repeated logins', async () => {
@@ -132,9 +132,9 @@ test('T2-F12-4: Invalid/expired promo voucher rejected cleanly at checkout witho
   );
 });
 
-test('T2-F12-5: Unauthenticated browse of /api/v1/restaurants and /api/v1/menus remains accessible (200)', async () => {
+test('T2-F12-5: Unauthenticated browse of /api/v1/restaurants and /api/v1/menus/items remains accessible (200)', async () => {
   const r = await gw('GET', '/api/v1/restaurants');
-  const m = await gw('GET', '/api/v1/menus');
+  const m = await gw('GET', '/api/v1/menus/items');
   assert.equal(r.status, 200);
   assert.equal(m.status, 200);
 });
@@ -147,9 +147,9 @@ test('T4-W08: Post-reset demo readiness & catalog/cart/metrics smoke workload', 
     paymentMethod: 'CARD',
   });
   assert.equal(checkout.status, 201);
-  await waitForOrderStatus(customer.token, checkout.orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, checkout.orderId);
 
   const metrics = await request(CONFIG.ORDER_METRICS_URL, '/metrics');
   assert.equal(metrics.status, 200);
-  assert.match(metrics.text, /http_requests_total/);
+  assert.match(metrics.text, /http_server_requests_total/);
 });

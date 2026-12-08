@@ -25,7 +25,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { browserName: 'chromium' },
+      use: {
+        browserName: 'chromium',
+        channel: process.env.PW_CHANNEL, // e.g. chrome / msedge when bundled Chromium is missing
+        launchOptions: { slowMo: Number(process.env.PW_SLOWMO || 0) },
+      },
     },
   ],
 });

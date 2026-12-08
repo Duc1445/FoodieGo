@@ -4,6 +4,7 @@ import { ACCOUNTS, COMPOSE_SERVICES, CONFIG } from '../helpers/config.mjs';
 import { loginAccount } from '../helpers/auth.mjs';
 import { computeLatencyStats, gw, request, sleep } from '../helpers/http.mjs';
 import {
+  acceptAndSearch,
   addToCartAndCheckout,
   discoverCatalog,
   waitForOrderStatus,
@@ -48,7 +49,7 @@ test('T1-F9-1: Gateway /health reports chatBreaker closed when chat-review-servi
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const probe = await gw('GET', `/api/v1/chat/${orderId}/messages`, { token: customer.token });
   assert.equal(probe.status, 200);
@@ -70,7 +71,7 @@ test('T2-F9-2 & T3-P08: Upstream 4xx (403/409) errors do NOT trip the chat circu
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer1.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer1.token, orderId);
 
   for (let i = 0; i < 5; i += 1) {
     const r403 = await gw('GET', `/api/v1/chat/${orderId}/messages`, { token: customer2.token });
@@ -103,7 +104,7 @@ test('T1-F9-2, T1-F9-3, T1-F9-4, T2-F9-1, T2-F9-3, T2-F9-4: 3-fail CB open (<100
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   try {
     stopService(COMPOSE_SERVICES.chat);
@@ -178,7 +179,7 @@ test('T1-F9-5, T3-P09, T4-W02: QA-05 Chat Outage Isolation — concurrent checko
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, probeOrderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, probeOrderId);
 
   const burstCount = Number(process.env.QA05_BURST_ORDERS || 20);
   const chatLatencies = [];
@@ -213,11 +214,11 @@ test('T1-F9-5, T3-P09, T4-W02: QA-05 Chat Outage Isolation — concurrent checko
     }
 
     const stats = computeLatencyStats(chatLatencies);
-    assert.ok(stats.p95 < 100, `Expected QA-05 open-breaker chat p95 < 100ms, got ${stats.p95}ms`);
+    assert.ok(stats.p95Ms < 100, `Expected QA-05 open-breaker chat p95 < 100ms, got ${stats.p95Ms}ms`);
 
     // Verify sampled orders reach SEARCHING_DRIVER cleanly
     for (const oid of [createdOrderIds[0], createdOrderIds[createdOrderIds.length - 1]]) {
-      const settled = await waitForOrderStatus(customer.token, oid, 'SEARCHING_DRIVER');
+      const settled = await acceptAndSearch(customer.token, oid);
       assert.equal(settled.status, 'SEARCHING_DRIVER');
     }
   } finally {
@@ -237,7 +238,7 @@ test('T2-F9-5: When order-service is unreachable, chat returns 503 CHAT_DEGRADED
       headers: {
         'x-internal-token': CONFIG.INTERNAL_SERVICE_TOKEN,
         'x-user-id': ACCOUNTS.customer1.id,
-        'x-user-role': 'CUSTOMER',
+        'x-user-role': 'customer',
       },
     });
     assert.equal(chatRes.status, 503);

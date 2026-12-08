@@ -4,6 +4,8 @@ import { ACCOUNTS, CONFIG } from '../helpers/config.mjs';
 import { loginAccount } from '../helpers/auth.mjs';
 import { extractErrorCode, gw, request, unwrap } from '../helpers/http.mjs';
 import {
+  acceptAndSearch,
+  waitForReady,
   acceptDeliveryForOrder,
   addToCartAndCheckout,
   createAndDeliverOrder,
@@ -20,7 +22,7 @@ test('T1-F8-1: Order customer posts (201) and reads (200) order chat messages', 
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const postRes = await gw('POST', `/api/v1/chat/${orderId}/messages`, {
     token: customer.token,
@@ -45,7 +47,7 @@ test('T1-F8-2: Assigned driver and owning merchant post and read order chat mess
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { acceptRes } = await acceptDeliveryForOrder(driver.token, orderId);
   if (acceptRes.status >= 400) await transitionOrder(driver.token, orderId, 'ASSIGNED');
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
@@ -76,7 +78,7 @@ test('T1-F8-3: ADMIN reads and posts chat on any order (200/201)', async () => {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const adminPost = await gw('POST', `/api/v1/chat/${orderId}/messages`, {
     token: admin.token,
@@ -135,7 +137,7 @@ test('T2-F8-1: Non-participant customer, unassigned driver, and other merchant a
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer1.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer1.token, orderId);
 
   for (const [label, session] of [
     ['customer2', customer2],
@@ -171,7 +173,7 @@ test('T2-F8-3: Review submitted before DELIVERED returns 409 ORDER_NOT_COMPLETED
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const res = await gw('POST', '/api/v1/reviews', {
     token: customer.token,
@@ -265,8 +267,15 @@ test('T3-P07: 7-State Lifecycle x Review Eligibility — 409 across CREATED..PIC
     paymentMethod: 'CARD',
   });
 
+  // CREATED (ready, waiting for restaurant) -> 409
+  await waitForReady(customer.token, orderId);
+  assert.equal(
+    (await gw('POST', '/api/v1/reviews', { token: customer.token, body: { orderId, rating: 5 } })).status,
+    409
+  );
+
   // SEARCHING_DRIVER -> 409
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   assert.equal(
     (await gw('POST', '/api/v1/reviews', { token: customer.token, body: { orderId, rating: 5 } })).status,
     409

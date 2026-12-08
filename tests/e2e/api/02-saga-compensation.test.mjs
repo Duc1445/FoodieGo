@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { ACCOUNTS } from '../helpers/config.mjs';
 import { loginAccount } from '../helpers/auth.mjs';
-import { gw, sleep } from '../helpers/http.mjs';
-import { sendWebhook } from '../helpers/webhook.mjs';
+import { extractErrorCode, gw, sleep, waitFor } from '../helpers/http.mjs';
+import { pspBody, sendWebhook } from '../helpers/webhook.mjs';
 import {
   acceptDeliveryForOrder,
   addToCartAndCheckout,
@@ -15,8 +15,13 @@ import {
   listDeliveries,
   transitionOrder,
   updateDeliveryStatus,
+  acceptAndSearch,
+  getDeliveryByOrder,
+  merchantAccept,
+  merchantReject,
   waitForOrderStatus,
   waitForPaymentStatus,
+  waitForReady,
 } from '../helpers/fixtures.mjs';
 
 test('T1-F3-1: Checkout returns 201 with initial CREATED status (or progresses via saga)', async () => {
@@ -43,15 +48,17 @@ test('T1-F3-2: Inventory reserve triggers PaymentRequested (payment record appea
   assert.ok(['PENDING', 'AUTHORIZED'].includes(payment.status));
 });
 
-test('T1-F3-3: CARD auto-authorizes -> PaymentAuthorized -> order reaches SEARCHING_DRIVER', async () => {
+test('T1-F3-3: CARD auto-authorizes -> PaymentAuthorized -> order stays CREATED (AUTHORIZED + RESERVED) waiting for the restaurant', async () => {
   const customer = await loginAccount('customer1');
   const catalog = await discoverCatalog();
   const { orderId } = await addToCartAndCheckout(customer.token, {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  const order = await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
-  assert.equal(order.status, 'SEARCHING_DRIVER');
+  const order = await waitForReady(customer.token, orderId);
+  assert.equal(order.status, 'CREATED');
+  assert.equal(order.paymentStatus, 'AUTHORIZED');
+  assert.equal(order.inventoryStatus, 'RESERVED');
   const payment = await waitForPaymentStatus(customer.token, orderId, 'AUTHORIZED');
   assert.equal(payment.status, 'AUTHORIZED');
 });
@@ -64,7 +71,7 @@ test('T1-F3-4: SEARCHING_DRIVER order becomes visible in driver available delive
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
 
   const { res, deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
   assert.equal(res.status, 200);
@@ -74,22 +81,24 @@ test('T1-F3-4: SEARCHING_DRIVER order becomes visible in driver available delive
   );
 });
 
-test('T1-F3-5: Signed AUTHORIZED PSP webhook on CARD_HOLD order advances CREATED -> SEARCHING_DRIVER', async () => {
+test('T1-F3-5: Signed AUTHORIZED PSP webhook on CARD_HOLD order makes the order ready; merchant accept -> SEARCHING_DRIVER', async () => {
   const customer = await loginAccount('customer1');
   const catalog = await discoverCatalog();
   const { orderId } = await addToCartAndCheckout(customer.token, {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD_HOLD',
   });
-  await waitForPaymentStatus(customer.token, orderId, 'PENDING');
+  const payment = await waitForPaymentStatus(customer.token, orderId, 'PENDING');
 
   const hook = await sendWebhook({
     webhookId: `auth-${crypto.randomUUID()}`,
-    body: { orderId, status: 'AUTHORIZED' },
+    body: pspBody(payment.id, 'AUTHORIZED'),
   });
   assert.equal(hook.status, 200, `Expected 200 webhook AUTHORIZED, got ${hook.status}: ${hook.text}`);
 
-  const order = await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  const ready = await waitForReady(customer.token, orderId);
+  assert.equal(ready.status, 'CREATED');
+  const order = await acceptAndSearch(customer.token, orderId);
   assert.equal(order.status, 'SEARCHING_DRIVER');
 });
 
@@ -170,18 +179,18 @@ test('T2-F3-4: Duplicate PaymentAuthorized webhook/delivery is a no-op once SEAR
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD_HOLD',
   });
-  await waitForPaymentStatus(customer.token, orderId, 'PENDING');
+  const payment = await waitForPaymentStatus(customer.token, orderId, 'PENDING');
 
   const first = await sendWebhook({
     webhookId: `dup-a-${crypto.randomUUID()}`,
-    body: { orderId, status: 'AUTHORIZED' },
+    body: pspBody(payment.id, 'AUTHORIZED'),
   });
   assert.equal(first.status, 200);
-  const before = await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  const before = await acceptAndSearch(customer.token, orderId);
 
   const second = await sendWebhook({
     webhookId: `dup-b-${crypto.randomUUID()}`,
-    body: { orderId, status: 'AUTHORIZED' },
+    body: pspBody(payment.id, 'AUTHORIZED'),
   });
   assert.ok(second.status === 200 || second.status === 409);
   await sleep(150);
@@ -210,8 +219,8 @@ test('T2-F3-5: Multi-item cart all-or-nothing reserve fails entire order when on
     paymentMethod: 'CARD',
   });
   assert.equal(control.status, 201);
-  const ok = await waitForOrderStatus(customer.token, control.orderId, 'SEARCHING_DRIVER');
-  assert.equal(ok.status, 'SEARCHING_DRIVER');
+  const ok = await waitForReady(customer.token, control.orderId);
+  assert.equal(ok.status, 'CREATED');
 });
 
 test('T1-F4-1: CARD_DECLINED triggers ReleaseInventoryCommand -> inventory RELEASED', async () => {
@@ -223,19 +232,25 @@ test('T1-F4-1: CARD_DECLINED triggers ReleaseInventoryCommand -> inventory RELEA
   });
   const failed = await waitForOrderStatus(customer.token, orderId, 'FAILED');
   assert.equal(failed.status, 'FAILED');
-  if (failed.inventoryStatus) {
-    assert.equal(failed.inventoryStatus, 'RELEASED');
-  }
+  // The release runs asynchronously after the order is already dead.
+  const released = await waitFor(
+    async () => {
+      const { order } = await getOrder(customer.token, orderId);
+      return order?.inventoryStatus === 'RELEASED' && order;
+    },
+    { label: `inventory RELEASED for ${orderId}` }
+  );
+  assert.equal(released.inventoryStatus, 'RELEASED');
 });
 
-test('T1-F4-2: Cancel after PaymentAuthorized (SEARCHING_DRIVER) -> CANCELLED + REFUNDED + RELEASED', async () => {
+test('T1-F4-2: Cancel after PaymentAuthorized while ready-CREATED -> CANCELLED + REFUNDED + RELEASED', async () => {
   const customer = await loginAccount('customer1');
   const catalog = await discoverCatalog();
   const { orderId } = await addToCartAndCheckout(customer.token, {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, orderId);
 
   const cancel = await cancelOrder(customer.token, orderId);
   assert.equal(cancel.status, 200);
@@ -244,9 +259,11 @@ test('T1-F4-2: Cancel after PaymentAuthorized (SEARCHING_DRIVER) -> CANCELLED + 
 
   const refunded = await waitForPaymentStatus(customer.token, orderId, 'REFUNDED');
   assert.equal(refunded.status, 'REFUNDED');
+  const { order: after } = await getOrder(customer.token, orderId);
+  assert.equal(after.inventoryStatus, 'RELEASED');
 });
 
-test('T1-F4-3: Cancel after ASSIGNED (pre-pickup) -> CANCELLED + REFUNDED', async () => {
+test('T1-F4-3: Customer cancel after ASSIGNED is refused 409 MERCHANT_ALREADY_ACCEPTED, order and payment unchanged', async () => {
   const customer = await loginAccount('customer1');
   const driver = await loginAccount('driver1');
   const catalog = await discoverCatalog();
@@ -254,17 +271,18 @@ test('T1-F4-3: Cancel after ASSIGNED (pre-pickup) -> CANCELLED + REFUNDED', asyn
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { acceptRes } = await acceptDeliveryForOrder(driver.token, orderId);
   if (acceptRes.status >= 400) await transitionOrder(driver.token, orderId, 'ASSIGNED');
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
 
   const cancel = await cancelOrder(customer.token, orderId);
-  assert.equal(cancel.status, 200);
-  const cancelled = await waitForOrderStatus(customer.token, orderId, 'CANCELLED');
-  assert.equal(cancelled.status, 'CANCELLED');
-  const refunded = await waitForPaymentStatus(customer.token, orderId, 'REFUNDED');
-  assert.equal(refunded.status, 'REFUNDED');
+  assert.equal(cancel.status, 409, `Expected 409, got ${cancel.status}: ${cancel.text}`);
+  assert.match(extractErrorCode(cancel.data), /MERCHANT_ALREADY_ACCEPTED/);
+  const { order } = await getOrder(customer.token, orderId);
+  assert.equal(order.status, 'ASSIGNED');
+  const { payment } = await getPayment(customer.token, orderId);
+  assert.equal(payment.status, 'AUTHORIZED');
 });
 
 test('T1-F4-4 & T4-W04: Late PaymentAuthorized webhook after cancel triggers reconcile(orderId) -> REFUNDED + CANCELLED', async () => {
@@ -274,7 +292,7 @@ test('T1-F4-4 & T4-W04: Late PaymentAuthorized webhook after cancel triggers rec
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD_HOLD',
   });
-  await waitForPaymentStatus(customer.token, orderId, 'PENDING');
+  const payment = await waitForPaymentStatus(customer.token, orderId, 'PENDING');
 
   const c1 = await cancelOrder(customer.token, orderId);
   assert.equal(c1.status, 200);
@@ -284,7 +302,7 @@ test('T1-F4-4 & T4-W04: Late PaymentAuthorized webhook after cancel triggers rec
   // Late AUTHORIZED PSP webhook arrives after cancellation
   const lateHook = await sendWebhook({
     webhookId: `late-auth-${crypto.randomUUID()}`,
-    body: { orderId, status: 'AUTHORIZED' },
+    body: pspBody(payment.id, 'AUTHORIZED'),
   });
   assert.equal(lateHook.status, 200);
 
@@ -312,8 +330,8 @@ test('T1-F4-5: Subsequent order after RELEASED restores and reserves stock clean
     paymentMethod: 'CARD',
   });
   assert.equal(nextOrder.status, 201);
-  const settled = await waitForOrderStatus(customer.token, nextOrder.orderId, 'SEARCHING_DRIVER');
-  assert.equal(settled.status, 'SEARCHING_DRIVER');
+  const settled = await waitForReady(customer.token, nextOrder.orderId);
+  assert.equal(settled.status, 'CREATED');
 });
 
 test('T2-F4-1: Idempotent cancel retry by owner returns 200 without double refund error', async () => {
@@ -323,7 +341,7 @@ test('T2-F4-1: Idempotent cancel retry by owner returns 200 without double refun
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, orderId);
 
   const r1 = await cancelOrder(customer.token, orderId);
   const r2 = await cancelOrder(customer.token, orderId);
@@ -342,13 +360,13 @@ test('T2-F4-2: Non-owner customer cancel returns 403/404 and triggers 0 compensa
     addressId: ACCOUNTS.customer1.addressId,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(c1.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(c1.token, orderId);
 
   const attempt = await cancelOrder(c2.token, orderId);
   assert.ok(attempt.status === 403 || attempt.status === 404, `Expected 403/404 for non-owner cancel, got ${attempt.status}`);
 
   const { order } = await getOrder(c1.token, orderId);
-  assert.equal(order.status, 'SEARCHING_DRIVER');
+  assert.equal(order.status, 'CREATED');
   const { payment } = await getPayment(c1.token, orderId);
   if (payment) assert.equal(payment.status, 'AUTHORIZED');
 });
@@ -362,7 +380,7 @@ test('T2-F4-3: Customer cancel during PICKED_UP denied 403/409; Admin allowed', 
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await acceptAndSearch(customer.token, orderId);
   const { delivery, acceptRes } = await acceptDeliveryForOrder(driver.token, orderId);
   if (acceptRes.status >= 400) await transitionOrder(driver.token, orderId, 'ASSIGNED');
   await waitForOrderStatus(customer.token, orderId, 'ASSIGNED');
@@ -374,7 +392,7 @@ test('T2-F4-3: Customer cancel during PICKED_UP denied 403/409; Admin allowed', 
   const custCancel = await cancelOrder(customer.token, orderId);
   assert.ok(custCancel.status === 403 || custCancel.status === 409, `Expected 403/409 for customer cancel in PICKED_UP, got ${custCancel.status}`);
 
-  const adminCancel = await cancelOrder(admin.token, orderId);
+  const adminCancel = await transitionOrder(admin.token, orderId, 'CANCELLED');
   assert.equal(adminCancel.status, 200);
   const final = await waitForOrderStatus(customer.token, orderId, 'CANCELLED');
   assert.equal(final.status, 'CANCELLED');
@@ -388,7 +406,7 @@ test('T2-F4-4: CASH order cancelled before delivery succeeds cleanly without car
     paymentMethod: 'CASH',
   });
   assert.equal(status, 201);
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, orderId, { cod: true });
 
   const cancel = await cancelOrder(customer.token, orderId);
   assert.equal(cancel.status, 200);
@@ -403,7 +421,7 @@ test('T2-F4-5: Repeated cancel/refund convergence preserves stock and payment st
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, orderId);
 
   await Promise.all([
     cancelOrder(customer.token, orderId),
@@ -416,14 +434,14 @@ test('T2-F4-5: Repeated cancel/refund convergence preserves stock and payment st
   assert.equal(pay.status, 'REFUNDED');
 });
 
-test('T3-P02: Saga x Compensation — CARD checkout -> SEARCHING_DRIVER -> cancel -> CANCELLED + REFUNDED + RELEASED', async () => {
+test('T3-P02: Saga x Compensation — CARD checkout -> ready-CREATED -> cancel -> CANCELLED + REFUNDED + RELEASED', async () => {
   const customer = await loginAccount('customer1');
   const catalog = await discoverCatalog();
   const { orderId } = await addToCartAndCheckout(customer.token, {
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD',
   });
-  await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, orderId);
 
   const cancel = await cancelOrder(customer.token, orderId);
   assert.equal(cancel.status, 200);
@@ -440,13 +458,13 @@ test('T3-P03: Late Webhook x reconcile(orderId) — CANCELLED order remains CANC
     menuItemId: catalog.primaryItem.id,
     paymentMethod: 'CARD_HOLD',
   });
-  await waitForPaymentStatus(customer.token, orderId, 'PENDING');
+  const payment = await waitForPaymentStatus(customer.token, orderId, 'PENDING');
   assert.equal((await cancelOrder(customer.token, orderId)).status, 200);
   await waitForOrderStatus(customer.token, orderId, 'CANCELLED');
 
   const late = await sendWebhook({
     webhookId: `p03-${crypto.randomUUID()}`,
-    body: { orderId, status: 'AUTHORIZED' },
+    body: pspBody(payment.id, 'AUTHORIZED'),
   });
   assert.equal(late.status, 200);
   const pay = await waitForPaymentStatus(customer.token, orderId, 'REFUNDED');
@@ -478,7 +496,7 @@ test('T4-W05: Multi-failure saga workload (CARD_DECLINED + out-of-stock + cancel
     paymentMethod: 'CARD',
   });
   assert.equal(paidThenCancel.status, 201);
-  await waitForOrderStatus(customer.token, paidThenCancel.orderId, 'SEARCHING_DRIVER');
+  await waitForReady(customer.token, paidThenCancel.orderId);
   assert.equal((await cancelOrder(customer.token, paidThenCancel.orderId)).status, 200);
   await waitForOrderStatus(customer.token, paidThenCancel.orderId, 'CANCELLED');
   await waitForPaymentStatus(customer.token, paidThenCancel.orderId, 'REFUNDED');
@@ -489,6 +507,143 @@ test('T4-W05: Multi-failure saga workload (CARD_DECLINED + out-of-stock + cancel
     paymentMethod: 'CARD',
   });
   assert.equal(recovery.status, 201);
-  const settled = await waitForOrderStatus(customer.token, recovery.orderId, 'SEARCHING_DRIVER');
-  assert.equal(settled.status, 'SEARCHING_DRIVER');
+  const settled = await waitForReady(customer.token, recovery.orderId);
+  assert.equal(settled.status, 'CREATED');
+});
+
+test('T5-M01: Ready order stays CREATED with no waiting delivery until the restaurant accepts', async () => {
+  const customer = await loginAccount('customer1');
+  const driver = await loginAccount('driver1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await waitForReady(customer.token, orderId);
+  await sleep(1500);
+
+  const { order } = await getOrder(customer.token, orderId);
+  assert.equal(order.status, 'CREATED');
+  assert.ok(!order.merchantAcceptedAt, 'merchantAcceptedAt must be empty before accept');
+  const { deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
+  assert.ok(
+    !deliveries.some((d) => d.orderId === orderId || d.order_id === orderId),
+    'driver must not see an unaccepted order'
+  );
+  const byOrder = await getDeliveryByOrder(driver.token, orderId);
+  assert.ok(!byOrder.delivery?.id, 'no delivery record before accept');
+});
+
+test('T5-M02: merchant-accept (owning merchant) -> SEARCHING_DRIVER, delivery visible to driver, repeat is idempotent 200', async () => {
+  const customer = await loginAccount('customer1');
+  const merchant = await loginAccount('merchant1');
+  const driver = await loginAccount('driver1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await waitForReady(customer.token, orderId);
+
+  const res = await merchantAccept(merchant.token, orderId);
+  assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${res.text}`);
+  const order = await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
+  assert.ok(order.merchantAcceptedAt, 'merchantAcceptedAt must be set');
+
+  const { deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
+  assert.ok(deliveries.some((d) => d.orderId === orderId || d.order_id === orderId));
+
+  const again = await merchantAccept(merchant.token, orderId);
+  assert.equal(again.status, 200, `Repeat accept must be idempotent, got ${again.status}`);
+  assert.equal((await getOrder(customer.token, orderId)).order.status, 'SEARCHING_DRIVER');
+});
+
+test('T5-M03: Customer cancel after merchant accept -> 409 MERCHANT_ALREADY_ACCEPTED, status unchanged', async () => {
+  const customer = await loginAccount('customer1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await acceptAndSearch(customer.token, orderId);
+
+  const cancel = await cancelOrder(customer.token, orderId);
+  assert.equal(cancel.status, 409, `Expected 409, got ${cancel.status}: ${cancel.text}`);
+  assert.match(extractErrorCode(cancel.data), /MERCHANT_ALREADY_ACCEPTED/);
+  const { order } = await getOrder(customer.token, orderId);
+  assert.equal(order.status, 'SEARCHING_DRIVER');
+  assert.equal((await getPayment(customer.token, orderId)).payment.status, 'AUTHORIZED');
+});
+
+test('T5-M04: merchant-reject on ready order -> CANCELLED + payment REFUNDED + inventory RELEASED; accept afterwards refused', async () => {
+  const customer = await loginAccount('customer1');
+  const merchant = await loginAccount('merchant1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await waitForReady(customer.token, orderId);
+
+  const res = await merchantReject(merchant.token, orderId, 'OUT_OF_STOCK_AT_STORE');
+  assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${res.text}`);
+  const cancelled = await waitForOrderStatus(customer.token, orderId, 'CANCELLED');
+  assert.equal(cancelled.status, 'CANCELLED');
+  const refunded = await waitForPaymentStatus(customer.token, orderId, 'REFUNDED');
+  assert.equal(refunded.status, 'REFUNDED');
+  assert.equal((await getOrder(customer.token, orderId)).order.inventoryStatus, 'RELEASED');
+
+  const late = await merchantAccept(merchant.token, orderId);
+  assert.equal(late.status, 409, `Accept after reject must be 409, got ${late.status}`);
+});
+
+test('T5-M05: merchant-reject after accept -> 409 and order stays SEARCHING_DRIVER', async () => {
+  const customer = await loginAccount('customer1');
+  const merchant = await loginAccount('merchant1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await acceptAndSearch(customer.token, orderId);
+
+  const res = await merchantReject(merchant.token, orderId);
+  assert.equal(res.status, 409, `Expected 409, got ${res.status}: ${res.text}`);
+  assert.equal((await getOrder(customer.token, orderId)).order.status, 'SEARCHING_DRIVER');
+});
+
+test('T5-M06: Another restaurant merchant (and the customer, and a driver) cannot accept -> 403', async () => {
+  const customer = await loginAccount('customer1');
+  const merchant2 = await loginAccount('merchant2');
+  const driver = await loginAccount('driver1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD',
+  });
+  await waitForReady(customer.token, orderId);
+
+  for (const [who, token] of [['merchant2', merchant2.token], ['customer', customer.token], ['driver', driver.token]]) {
+    const res = await merchantAccept(token, orderId);
+    assert.equal(res.status, 403, `${who} accept must be 403, got ${res.status}: ${res.text}`);
+  }
+  const rej = await merchantReject(merchant2.token, orderId);
+  assert.equal(rej.status, 403, `merchant2 reject must be 403, got ${rej.status}`);
+  assert.equal((await getOrder(customer.token, orderId)).order.status, 'CREATED');
+});
+
+test('T5-M07: merchant-accept before payment is authorized -> 409 ORDER_NOT_READY', async () => {
+  const customer = await loginAccount('customer1');
+  const merchant = await loginAccount('merchant1');
+  const catalog = await discoverCatalog();
+  const { orderId } = await addToCartAndCheckout(customer.token, {
+    menuItemId: catalog.primaryItem.id,
+    paymentMethod: 'CARD_HOLD',
+  });
+  const payment = await waitForPaymentStatus(customer.token, orderId, 'PENDING');
+
+  const res = await merchantAccept(merchant.token, orderId);
+  assert.equal(res.status, 409, `Expected 409, got ${res.status}: ${res.text}`);
+  assert.match(extractErrorCode(res.data), /ORDER_NOT_READY/);
+  assert.equal((await getOrder(customer.token, orderId)).order.status, 'CREATED');
 });

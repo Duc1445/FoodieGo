@@ -19,6 +19,8 @@ beforeAll(async () => {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       seen = { url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() };
+      res.setHeader('access-control-allow-origin', '*'); // like the real services
+      if (req.url.endsWith('/orders/denied')) res.statusCode = 403;
       res.setHeader('content-type', 'application/json');
       res.end('{"ok":true}');
     });
@@ -254,4 +256,21 @@ test('refuses default secret in production', () => {
   } finally {
     process.env.NODE_ENV = prev;
   }
+});
+
+test('upstream CORS headers never override the gateway allow-list', async () => {
+  const get = (origin) => call('/api/v1/restaurants', { headers: { origin } });
+  const bad = await get('http://evil.example');
+  expect(bad.headers.get('access-control-allow-origin')).toBeNull();
+  const good = await get('http://localhost:8080');
+  expect(good.headers.get('access-control-allow-origin')).toBe('http://localhost:8080');
+});
+
+test('GET /payments/:orderId is proxied without /api/v1, only if the caller may read the order', async () => {
+  const ok = await call('/api/v1/payments/o-1', { headers: bearer() });
+  expect(ok.status).toBe(200);
+  expect(seen.url).toBe('/payments/o-1');
+  const denied = await call('/api/v1/payments/denied', { headers: bearer() });
+  expect(denied.status).toBe(403);
+  expect(seen.url).toBe('/api/v1/orders/denied');
 });

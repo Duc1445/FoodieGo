@@ -67,6 +67,11 @@ export function createApp({
       changeOrigin: true,
       ...extra,
       onProxyReq: fixRequestBody,
+      // Services behind the gateway answer with their own `*` CORS headers; only the gateway decides.
+      onProxyRes: (up) => {
+        for (const h of Object.keys(up.headers))
+          if (h.startsWith('access-control-')) delete up.headers[h];
+      },
       onError: (err, _req, res) => {
         logger.error({ err, target }, 'Proxy error');
         res.status(503).json({ success: false, message: 'Service unavailable' });
@@ -118,7 +123,26 @@ export function createApp({
     ],
     proxy(order),
   );
-  app.use('/api/v1/payments', proxy(payment));
+  // A payment is readable by whoever may read its order: order-service decides.
+  const canReadOrder = async (req, res, next) => {
+    try {
+      const r = await fetch(`${order}/api/v1/orders/${encodeURIComponent(req.params.orderId)}`, {
+        headers: { authorization: req.headers.authorization },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (r.ok) return next();
+      return res
+        .status(r.status >= 500 ? 503 : r.status)
+        .json({ success: false, message: 'Payment not accessible' });
+    } catch {
+      return res.status(503).json({ success: false, message: 'Service unavailable' });
+    }
+  };
+  app.get(
+    '/api/v1/payments/:orderId',
+    canReadOrder,
+    proxy(payment, { pathRewrite: { '^/api/v1': '' } }),
+  );
 
   // Dashboard aggregation across identity, restaurant and order services.
   app.get('/api/v1/admin/dashboard', async (req, res) => {

@@ -1,5 +1,5 @@
 import pool from '../../../config/database.js';
-import { InfrastructureError } from '@foodiego/core';
+import { ConflictError, InfrastructureError } from '@foodiego/core';
 import crypto from 'crypto';
 import { context, propagation } from '@opentelemetry/api';
 import { EventFactory } from '@foodiego/contracts';
@@ -12,8 +12,26 @@ export class CheckoutRepository {
   /**
    * Generates a request hash to check for payload changes on retry
    */
-  _generateHash(payload) {
-    return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  _generateHash(userId, { _validatedPromotions, ...payload }) {
+    return crypto
+      .createHash('sha256')
+      .update(JSON.stringify([userId, payload]))
+      .digest('hex');
+  }
+
+  /** Order already created by this user with this idempotency key, or null. */
+  async findCompletedCheckout(userId, payload) {
+    const { rows } = await pool.query(
+      `SELECT k.request_hash, o.id, o.status, o.total
+       FROM idempotency_keys k JOIN orders o ON o.idempotency_key = k.key
+       WHERE k.key = $1 AND k.status = 'COMPLETED' AND o.user_id = $2`,
+      [payload.idempotencyKey, userId],
+    );
+    if (!rows[0]) return null;
+    if (rows[0].request_hash !== this._generateHash(userId, payload)) {
+      throw new ConflictError('Idempotency key already used with a different payload');
+    }
+    return { orderId: rows[0].id, status: rows[0].status, total: Number(rows[0].total) };
   }
 
   /**
@@ -22,7 +40,7 @@ export class CheckoutRepository {
   async createOrderWithOutbox(order, orderItems, outboxEvent, rawPayload) {
     const client = await pool.connect();
     try {
-      const requestHash = this._generateHash(rawPayload);
+      const requestHash = this._generateHash(order.userId, rawPayload);
 
       await client.query('BEGIN');
 
@@ -41,7 +59,7 @@ export class CheckoutRepository {
 
       if (keyRecord.status === 'COMPLETED') {
         if (keyRecord.request_hash !== requestHash) {
-          throw new Error('Idempotency key already used with a different payload');
+          throw new ConflictError('Idempotency key already used with a different payload');
         }
         await client.query('ROLLBACK');
         return keyRecord.response.orderId;
@@ -189,6 +207,7 @@ export class CheckoutRepository {
     actionType = null,
     outboxEvent = null,
     trx = null,
+    note = null,
   ) {
     const client = trx || (await pool.connect());
     try {
@@ -202,10 +221,10 @@ export class CheckoutRepository {
         await client.query(
           `
           INSERT INTO order_status_history (
-            order_id, previous_status, new_status, actor_id, actor_role, action_type
-          ) VALUES ($1, $2, $3, $4, $5, $6)
+            order_id, previous_status, new_status, actor_id, actor_role, action_type, note
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7)
         `,
-          [orderId, previousStatus, status, actorId, actorRole, actionType],
+          [orderId, previousStatus, status, actorId, actorRole, actionType, note],
         );
       }
 

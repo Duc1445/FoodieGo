@@ -62,8 +62,27 @@ describe('R9: DeliveryService never swallows changeOrderStatus errors', () => {
     expect(orderSvc.changeOrderStatus).not.toHaveBeenCalled();
   });
 
+  test("a driver cannot update another driver's delivery", async () => {
+    repo.findById.mockResolvedValue({
+      id: 'd1',
+      order_id: 'o1',
+      driver_id: 'drv',
+      status: 'accepted',
+    });
+    await expect(updateStatus('d1', 'picked_up', { actorId: 'drv2' })).rejects.toThrow(
+      /another driver/,
+    );
+    expect(orderSvc.changeOrderStatus).not.toHaveBeenCalled();
+    expect(repo.updateStatus).not.toHaveBeenCalled();
+  });
+
   test('delivered -> DELIVERED; replay on an order already there is a no-op, not an error', async () => {
-    repo.findById.mockResolvedValue({ id: 'd1', order_id: 'o1', status: 'delivering' });
+    repo.findById.mockResolvedValue({
+      id: 'd1',
+      order_id: 'o1',
+      driver_id: 'drv',
+      status: 'delivering',
+    });
     repo.updateStatus.mockResolvedValue({ id: 'd1', status: 'delivered' });
     orderSvc.getOrderDetail.mockResolvedValue({ status: 'PICKED_UP' });
     await updateStatus('d1', 'delivered', { actorId: 'drv' });
@@ -75,7 +94,7 @@ describe('R9: DeliveryService never swallows changeOrderStatus errors', () => {
 
     orderSvc.changeOrderStatus.mockClear();
     orderSvc.getOrderDetail.mockResolvedValue({ status: 'DELIVERED' });
-    await updateStatus('d1', 'delivered', {});
+    await updateStatus('d1', 'delivered', { actorId: 'drv' });
     expect(orderSvc.changeOrderStatus).not.toHaveBeenCalled();
   });
 });

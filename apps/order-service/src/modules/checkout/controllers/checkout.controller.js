@@ -10,21 +10,23 @@ export class CheckoutController {
       const userId = req.user.id;
       const traceId = req.headers['x-trace-id'] || 'trace-mock';
       const payload = req.body;
-      
+
       // Basic idempotency key extraction from header or body
       const idempotencyKey = req.headers['idempotency-key'] || payload.idempotencyKey;
       if (!idempotencyKey) {
-        return res.status(400).json({ success: false, message: 'Idempotency-Key header is required' });
+        return res
+          .status(400)
+          .json({ success: false, message: 'Idempotency-Key header is required' });
       }
-      
+
       payload.idempotencyKey = idempotencyKey;
 
       const result = await withSpan('CheckoutController.processCheckout', async (span) => {
         span.setAttribute('order.user_id', userId);
         return await checkoutService.processCheckout(userId, payload, traceId);
       });
-      
-      return successResponse(res, result, 'Order checkout processed successfully', 201);
+
+      return successResponse(res.status(201), result);
     } catch (error) {
       next(error);
     }

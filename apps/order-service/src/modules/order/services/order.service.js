@@ -111,6 +111,7 @@ export class OrderService {
         actionType,
         outboxEvent,
         tx,
+        reason && String(reason),
       );
 
       await this._emit(tx, 'OrderStatusChanged', {

@@ -15,6 +15,10 @@ export class CheckoutService {
   async processCheckout(userId, payload, traceId) {
     const { cartVersion, idempotencyKey, addressId, paymentMethod } = payload;
 
+    // 0. Retry of a finished checkout: the cart is already cleared, so answer from the stored order.
+    const previous = await checkoutRepo.findCompletedCheckout(userId, payload);
+    if (previous) return previous;
+
     // 1. Fetch Cart
     const cart = await cartService.getCart(userId, traceId);
     if (!cart || cart.items.length === 0) {
@@ -88,7 +92,7 @@ export class CheckoutService {
       payload._validatedPromotions = validation.promotions;
     }
 
-    // 6. Every order starts CREATED; the saga (inventory -> payment) moves it to SEARCHING_DRIVER.
+    // 6. Every order starts CREATED; it waits there for stock, payment and the restaurant.
     const initialStatus = OrderStatus.CREATED;
 
     const orderData = {

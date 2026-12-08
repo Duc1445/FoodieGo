@@ -21,7 +21,7 @@ export class OrderRepository {
     const client = await pool.connect();
     try {
       const query = `
-        SELECT id, user_id as "userId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
+        SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
         FROM orders
         WHERE restaurant_id = $1
         ORDER BY created_at DESC
@@ -46,12 +46,14 @@ export class OrderRepository {
             FROM user_restaurants ur
             WHERE ur.restaurant_id = o.restaurant_id
           ) as merchant_user_ids,
-          o.payment_status, o.inventory_status,
           (
-            SELECT COALESCE(json_agg(ur.user_id), '[]'::json)
-            FROM user_restaurants ur
-            WHERE ur.restaurant_id = o.restaurant_id
-          ) as merchant_user_ids,
+            SELECT COALESCE(json_agg(json_build_object(
+              'from', h.previous_status, 'to', h.new_status, 'actorRole', h.actor_role,
+              'reason', h.note, 'at', h.changed_at
+            ) ORDER BY h.changed_at), '[]'::json)
+            FROM order_status_history h
+            WHERE h.order_id = o.id
+          ) as history,
           (
             SELECT json_build_object(
               'id', d.id,
@@ -116,6 +118,7 @@ export class OrderRepository {
         total: row.total,
         createdAt: row.created_at,
         items: row.items,
+        history: row.history || [],
       };
     } finally {
       client.release();

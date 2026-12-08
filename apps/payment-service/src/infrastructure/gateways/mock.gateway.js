@@ -79,7 +79,10 @@ export class MockGateway extends IPaymentGateway {
     const gatewayTxId = `mock_tx_${crypto.randomBytes(8).toString('hex')}`;
 
     // Create the background job for the worker to pick up and send the webhook later
-    await this.repository.createMockGatewayJob(paymentId, scenario, executeAfter);
+    // CARD_HOLD (QA / E2E): the PSP never calls back by itself, the test sends the signed webhook.
+    if (paymentMethod !== 'CARD_HOLD') {
+      await this.repository.createMockGatewayJob(paymentId, scenario, executeAfter);
+    }
 
     // Always return PENDING asynchronously for real gateways (Stripe, VNPay, etc.)
     return {

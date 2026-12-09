@@ -16,7 +16,7 @@ import {
   waitStatus,
 } from '../helpers/live.mjs';
 
-test('T11-11a: peak hour lifts the Da Nang surge above 1.25 within 15 s, peak-end brings it back to 1.00 within 60 s', { timeout: 180_000 }, async () => {
+test('T11-11a: peak hour lifts the Da Nang surge above 1.25 within 15 s, peak-end brings it back to 1.00 once the burst orders have timed out', { timeout: 240_000 }, async () => {
   const admin = await adminToken();
   await setBots(admin, DANANG.city, 0);
   try {
@@ -34,7 +34,9 @@ test('T11-11a: peak hour lifts the Da Nang surge above 1.25 within 15 s, peak-en
     await demoAction(admin, 'peak-end', { city: DANANG.city });
   }
   await waitFor(async () => Number((await snapshot(admin, DANANG.city)).surge) === 1, {
-    timeoutMs: 60_000,
+    // The 150 burst orders stay SEARCHING until their own 120 s search timeout when no drivers are around
+    // (this test runs with 0 bots), so the multiplier can only fall once they have failed.
+    timeoutMs: 150_000,
     intervalMs: 2000,
     label: 'surge back to 1.00',
   });

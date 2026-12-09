@@ -59,7 +59,7 @@ test('T11-14b: a driverId in the ping body is ignored, the position is written f
 
   // ~55 m from A: a jump to B (2 km) within milliseconds is a GPS teleport and is dropped by design.
   const near = { lat: DANANG.a.lat + 0.0005, lng: DANANG.a.lng };
-  const res = await ping(d2, { ...near, recordedAtMs: Date.now(), driverId: ACCOUNTS.driver1.id });
+  const res = await ping(d2, { ...near, recordedAtMs: Date.now() + 3000, driverId: ACCOUNTS.driver1.id });
   assert.equal(res.status, 202, res.text);
 
   const m2 = await me(d2);

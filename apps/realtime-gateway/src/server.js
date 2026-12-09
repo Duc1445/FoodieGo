@@ -127,6 +127,7 @@ export function createServer({
       if (!q.get('city')) return close(4400, 'city required');
       ch = channels.city(q.get('city'));
     } else if (role === 'driver') {
+      if (q.get('city') || q.get('orderId')) return close(4403, 'forbidden'); // drivers only get their own channel
       ch = channels.driver(user.id);
     } else if (role === 'customer') {
       const orderId = q.get('orderId');

@@ -8,6 +8,7 @@ import {
   driverOnlineAt,
   driverStatus,
   getOrderRaw,
+  releaseDriverFromStaleOrder,
   onlyDriverOnline,
   setBots,
   waitForOffer,
@@ -366,6 +367,7 @@ export async function acceptDeliveryForOrder(driverToken, orderId) {
   const pickup = order?.pickup;
   if (!pickup) throw new Error(`order ${orderId} has no pickup point: ${JSON.stringify(order)}`);
   if (key) await onlyDriverOnline(key);
+  await releaseDriverFromStaleOrder(driverToken);
   await driverOnlineAt(driverToken, pickup.lat, pickup.lng);
   await waitForOffer(driverToken, orderId, 25_000, pickup);
   const acceptRes = await acceptOffer(driverToken, orderId);

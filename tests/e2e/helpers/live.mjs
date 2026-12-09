@@ -94,6 +94,11 @@ export async function waitForOffer(driverToken, orderId, timeoutMs = 20_000, at)
         await ping(driverToken, { lat: at.lat, lng: at.lng, recordedAtMs: Date.now() });
       }
       const offer = await currentOffer(driverToken);
+      if (offer && orderId && offer.orderId !== orderId) {
+        // Leftover order from an earlier test: decline it so dispatch moves on to the order under test.
+        await gw('POST', `/api/v1/dispatch/offers/${offer.orderId}/decline`, { token: driverToken, body: {} });
+        return false;
+      }
       return offer && (!orderId || offer.orderId === orderId) ? offer : false;
     },
     { timeoutMs, intervalMs: 500, label: `offer${orderId ? ` for ${orderId}` : ''}` }
@@ -122,10 +127,27 @@ export async function waitStatus(orderId, status, token, timeoutMs = 20_000) {
   );
 }
 
+/**
+ * A BUSY driver is never offered new work. Tests that stop mid-trip leave the driver on an old order,
+ * so the next test clears it the way an admin would: resolve the stale order as CANCELLED.
+ */
+export async function releaseDriverFromStaleOrder(driverToken) {
+  const me = await gw('GET', '/api/v1/location/me', { token: driverToken });
+  const orderId = me.data?.data?.orderId || me.data?.orderId;
+  if (!orderId) return false;
+  await gw('POST', `/api/v1/admin/orders/${orderId}/resolve`, {
+    token: await adminToken(),
+    body: { action: 'CANCELLED', reason: 'e2e cleanup of a previous test' },
+  });
+  await sleep(1500);
+  return true;
+}
+
 /** Driver at the pickup point -> offer -> accept. Returns { offer, acceptRes }. */
 export async function driverTakesOrder(driverKey, orderId, pickup, { timeoutMs = 20_000 } = {}) {
   const token = await tokenOf(driverKey);
   await onlyDriverOnline(driverKey);
+  await releaseDriverFromStaleOrder(token);
   await driverOnlineAt(token, pickup.lat, pickup.lng);
   const offer = await waitForOffer(token, orderId, timeoutMs, pickup);
   const acceptRes = await acceptOffer(token, orderId);

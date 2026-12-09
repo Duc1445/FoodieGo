@@ -47,7 +47,9 @@ export class Flow {
       permissions: [],
     });
     // trace:'on' in the config may already have started tracing on this context
-    await ctx.tracing.start({ screenshots: true, snapshots: true, sources: false }).catch(() => ctx.tracing.startChunk());
+    await ctx.tracing.start({ screenshots: true, snapshots: true, sources: false });
+    // External images and map tiles are unreachable in the sandbox and would only stall screenshots.
+    await ctx.route(/(tile\.openstreetmap\.org|picsum\.photos|images\.unsplash\.com|fonts\.(googleapis|gstatic)\.com)/, (r) => r.abort());
     const page = await ctx.newPage();
     this.actors.push({ name, ctx, page });
     const shot = async (label: string) => {
@@ -63,9 +65,10 @@ export class Flow {
     for (const [i, a] of this.actors.entries()) {
       const suffix = i === 0 ? '' : `-${a.name}`;
       const video = a.page.video();
-      await a.ctx.tracing.stop({ path: path.join(this.dir, `trace${suffix}.zip`) }).catch(() => {});
-      await a.ctx.close().catch(() => {});
-      if (video) await video.saveAs(path.join(this.dir, `video${suffix}.webm`)).catch(() => {});
+      const guard = <T,>(p: Promise<T>, ms = 60_000) => Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]).catch(() => undefined);
+      await guard(a.ctx.tracing.stop({ path: path.join(this.dir, `trace${suffix}.zip`) }));
+      await guard(a.ctx.close());
+      if (video) await guard(video.saveAs(path.join(this.dir, `video${suffix}.webm`)));
       fs.rmSync(path.join(this.dir, `.video-${a.name}`), { recursive: true, force: true });
     }
   }

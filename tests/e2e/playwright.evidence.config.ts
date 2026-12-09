@@ -9,7 +9,7 @@ const OUT = process.env.EVIDENCE_DIR || '../../docs/e2e-evidence/2026-12-09';
 export default defineConfig({
   testDir: './evidence',
   outputDir: `${OUT}/_raw`,
-  timeout: 240_000,
+  timeout: 600_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
@@ -17,9 +17,11 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: `${OUT}/results.json` }], ['html', { outputFolder: `${OUT}/playwright-report`, open: 'never' }]],
   use: {
     baseURL: WEB_URL,
-    trace: 'on',
-    screenshot: 'on',
-    video: 'on',
+    // Video, trace and named screenshots are recorded explicitly per actor by evidence/lib.ts (every flow
+    // has several browser contexts); the built-in recorders would start a second, conflicting trace/video.
+    trace: 'off',
+    screenshot: 'off',
+    video: 'off',
     viewport: { width: 1366, height: 800 },
     actionTimeout: 15_000,
     navigationTimeout: 25_000,

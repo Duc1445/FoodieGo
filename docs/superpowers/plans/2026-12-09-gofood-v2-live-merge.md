@@ -164,7 +164,7 @@ Mọi API public đi qua gateway `:3000` và cần `Authorization: Bearer`. Lỗ
   Khi tắt demo thì trả 404.
 - `GET /health` → `{instance}`. `GET /metrics` theo định dạng Prometheus text.
 
-**realtime-gateway:** `GET ws://host:3009/ws?token=<JWT>[&city=<id>][&orderId=<id>]`.
+**realtime-gateway:** `GET ws://host:3009/ws[?city=<id>][&orderId=<id>]`. JWT **không đặt trong URL**: client mở `new WebSocket(url, ['bearer', jwt])`, server đọc token từ header `Sec-WebSocket-Protocol` (phần tử sau `bearer`) và chọn subprotocol `bearer` khi bắt tay. Log truy cập không ghi query string của `/ws`.
 - admin có `city` thì nghe `gf:rt:city:<city>`.
 - driver tự nghe `gf:rt:driver:<id>`.
 - customer có `orderId` thì nghe `gf:rt:order:<id>`, sau khi order-service xác nhận `userId` khớp.
@@ -300,7 +300,7 @@ Mọi API public đi qua gateway `:3000` và cần `Authorization: Bearer`. Lỗ
 - [ ] **Step 5: Viết test cho `useRealtime` bằng vitest, dùng fake timers và một lớp WebSocket giả.** Ba trường hợp:
   - Sau khi đóng lần 1 thì kết nối lại sau 1000 ms, lần 2 sau 2000 ms.
   - Unmount thì không còn kết nối lại nữa.
-  - URL có `token` lấy từ `useAuthStore`, cùng `city` hoặc `orderId`.
+  - token lấy từ `useAuthStore`, gửi qua subprotocol `['bearer', token]` (không nằm trong URL), cùng `city` hoặc `orderId`.
 
   Sau đó cài đặt và chạy `pnpm --filter web test -- useRealtime` cho PASS.
 - [ ] **Step 6: Viết ADR.** Tóm tắt spec mục 4, 6 và 8c, ghi rõ ranh giới dữ liệu và ghi "Approved by Nguyễn Thế Huy 09/12/2026 via design spec".

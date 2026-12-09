@@ -8,6 +8,7 @@ import { VNPayGateway } from '../infrastructure/gateways/vnpay.gateway.js';
 import { webhookSecrets } from '../config/secrets.js';
 import { logger } from '../context.js';
 import pool from '../config/database.js';
+import { CashCollectedConsumer } from './cash-collected.consumer.js';
 
 class PaymentRequestedConsumer extends EventConsumer {
   constructor(paymentService) {
@@ -96,6 +97,7 @@ export async function startConsumers() {
   await rabbitMQ.registerConsumer(paymentRequestedConsumer, pool);
   await rabbitMQ.registerConsumer(orderCancelledConsumer, pool);
   await rabbitMQ.registerConsumer(new RefundPaymentCommandConsumer(paymentService), pool);
+  await rabbitMQ.registerConsumer(new CashCollectedConsumer(), pool);
 
   logger.info('Payment Event Consumers started successfully');
 }

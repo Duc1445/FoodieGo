@@ -75,5 +75,5 @@ test('committed v1 json matches the sim accounts (bots exist in users.json, addr
   const emails = new Set(read('users.json').map((u) => u.email));
   assert.ok(sim.drivers.every((d) => emails.has(d.email)), 'every sim driver is a seeded user');
   assert.ok(sim.customers.every((c) => emails.has(c.email)), 'every sim customer is a seeded user');
-  assert.ok(read('addresses.json').some((a) => a.lat != null && a.city_id));
+  assert.ok(read('addresses.json').some((a) => a.latitude != null && a.city_id));
 });

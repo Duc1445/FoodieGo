@@ -1,4 +1,4 @@
-import { test, expect, loginUI, apiLogin, api, ADMIN, WEB_URL, until, sleep } from './lib';
+import { snap, test, expect, loginUI, apiLogin, api, ADMIN, WEB_URL, until, sleep } from './lib';
 
 // Flow 4: admin opens the live map, adds 300 Da Nang bots and watches them move along the road graph.
 test('flow 4: live map with 300 bots driving on OSM roads', async ({ flow }) => {
@@ -15,8 +15,8 @@ test('flow 4: live map with 300 bots driving on OSM roads', async ({ flow }) => 
   await a.page.getByRole('button', { name: 'Đặt số bot' }).click();
   await a.shot('bots-300-requested');
   const online = async () => {
-    const s = await api(adminTok, 'GET', '/admin/live/snapshot?city=danang');
-    return (s.json?.data?.drivers ?? s.json?.drivers ?? []).filter((d: any) => d.status !== 'OFFLINE').length;
+    const s = await snap(adminTok);
+    return (s.drivers ?? []).filter((d: any) => d.status !== 'OFFLINE').length;
   };
   await until(async () => ((await online()) >= 60 ? true : null), 120_000, 3000, '60 bots online');
   await a.page.reload();

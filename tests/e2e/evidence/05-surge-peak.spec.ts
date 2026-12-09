@@ -1,12 +1,12 @@
-import { test, expect, loginUI, apiLogin, api, ADMIN, CUSTOMER, WEB_URL, until, sleep } from './lib';
+import { snap, test, expect, loginUI, apiLogin, api, ADMIN, CUSTOMER, WEB_URL, until, sleep } from './lib';
 
 // Flow 5: admin "Giờ cao điểm" raises the surge multiplier, the customer sees the surge badge in the ride quote; "Hết cao điểm" returns to x1.00.
 test('flow 5: peak hour surge visible to the customer, then back to 1.0', async ({ flow }) => {
   const adminTok = await apiLogin(ADMIN);
   await api(adminTok, 'POST', '/admin/live/demo/bots', { city: 'danang', count: 120 });
   await until(async () => {
-    const s = await api(adminTok, 'GET', '/admin/live/snapshot?city=danang');
-    return ((s.json?.data?.drivers ?? []).filter((d: any) => d.status === 'AVAILABLE').length >= 60) || null;
+    const s = await snap(adminTok);
+    return ((s.drivers ?? []).filter((d: any) => d.status === 'AVAILABLE').length >= 60) || null;
   }, 120_000, 3000, '60 bots available');
   const adm = await flow.actor('main');
   const cust = await flow.actor('customer');

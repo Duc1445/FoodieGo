@@ -1,4 +1,4 @@
-import { test, expect, loginUI, apiLogin, api, driverAt, drive, ADMIN, CUSTOMER, DRIVER1, WEB_URL, DANANG, until, orderOf, bookRideApi, onlyDriver, sleep } from './lib';
+import { snap, test, expect, loginUI, apiLogin, api, driverAt, drive, ADMIN, CUSTOMER, DRIVER1, WEB_URL, DANANG, until, orderOf, bookRideApi, onlyDriver, sleep } from './lib';
 
 // Flow 7: bots enter a 45 s dead zone (grey dots) then replay buffered pings; a human driver's trip survives a 45 s silence.
 test('flow 7: dead zone 45 s then offline replay, trip stays alive', async ({ flow }) => {
@@ -6,8 +6,8 @@ test('flow 7: dead zone 45 s then offline replay, trip stays alive', async ({ fl
   await onlyDriver(adminTok, [DRIVER1]);
   await api(adminTok, 'POST', '/admin/live/demo/bots', { city: 'danang', count: 40 });
   await until(async () => {
-    const s = await api(adminTok, 'GET', '/admin/live/snapshot?city=danang');
-    return ((s.json?.data?.drivers ?? []).filter((d: any) => d.status !== 'OFFLINE').length >= 30) || null;
+    const s = await snap(adminTok);
+    return ((s.drivers ?? []).filter((d: any) => d.status !== 'OFFLINE').length >= 30) || null;
   }, 120_000, 3000, '30 bots online');
   const adm = await flow.actor('main');
   await loginUI(adm.page, 'admin', ADMIN);

@@ -77,6 +77,8 @@ export class Flow {
 type Fixtures = { flow: Flow };
 export const test = base.extend<Fixtures>({
   flow: async ({ browser }, use, testInfo) => {
+    // Every flow starts from the seeded state (Postgres re-seeded, dispatch keys flushed, bots restarted).
+    if (process.env.EVIDENCE_NO_RESET !== '1') { sh('scripts/e2e/reset-state.sh'); await sleep(6000); }
     const flow = new Flow(testInfo.file.split('/').pop()!.replace(/\.spec\.ts$/, ''), browser);
     try {
       await use(flow);
@@ -234,4 +236,9 @@ export async function acceptOfferApi(token: string, orderId: string, ms = 30_000
   await until(async () => ((await currentOffer(token))?.orderId === orderId ? true : null), ms, 500, 'offer');
   const r = await api(token, 'POST', `/dispatch/offers/${orderId}/accept`);
   if (r.status >= 300) throw new Error(`accept ${r.status} ${r.text}`);
+}
+
+export async function snap(adminTok: string, city = 'danang'): Promise<any> {
+  const r = await api(adminTok, 'GET', `/admin/live/snapshot?city=${city}`);
+  return r.json?.data ?? r.json ?? {};
 }

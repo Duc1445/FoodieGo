@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACCOUNTS, COMPOSE_SERVICES, CONFIG } from '../helpers/config.mjs';
@@ -232,9 +233,13 @@ test('T2-F9-5: When order-service is unreachable, chat returns 503 CHAT_DEGRADED
   await ensureOrderHealthy();
 
   try {
-    stopService(COMPOSE_SERVICES.order);
+    // `compose stop order-service` also stops its dependents (chat-review-service), so chat would be unreachable
+    // instead of degraded: stop only the order container.
+    execFileSync('docker', ['stop', 'foodiego-order-service']);
 
-    const chatRes = await request(CONFIG.CHAT_URL, '/chat/00000000-0000-4000-9999-000000000001/messages', {
+    // docker stop outlasts the 5 s keep-alive of the health-check socket; a stale pooled socket yields status 0.
+    let chatRes;
+    for (let attempt = 0; attempt < 3 && !chatRes?.status; attempt += 1) chatRes = await request(CONFIG.CHAT_URL, '/chat/00000000-0000-4000-9999-000000000001/messages', {
       headers: {
         'x-internal-token': CONFIG.INTERNAL_SERVICE_TOKEN,
         'x-user-id': ACCOUNTS.customer1.id,

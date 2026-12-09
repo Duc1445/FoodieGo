@@ -26,7 +26,9 @@
     "@foodiego/tracing": "workspace:*",
     "@foodiego/logging": "workspace:*",
     "@foodiego/metrics": "workspace:*",
-    "@foodiego/shared-auth": "workspace:*"
+    "@foodiego/shared-auth": "workspace:*",
+    "@foodiego/geo": "workspace:*",
+    "@foodiego/realtime": "workspace:*"
   },
   "devDependencies": {
     "nodemon": "^3.0.2",

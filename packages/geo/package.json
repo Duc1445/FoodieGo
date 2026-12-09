@@ -1,0 +1,9 @@
+{
+  "name": "@foodiego/geo",
+  "version": "1.0.0",
+  "description": "City registry, OSM road graph, pricing and surge for GoFood v2",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js", "./*": "./src/*.js" },
+  "scripts": { "test": "node --test test/" }
+}

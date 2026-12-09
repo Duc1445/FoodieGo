@@ -1,0 +1,17 @@
+{
+  "name": "@foodiego/realtime-gateway",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": { "start": "node src/index.js", "test": "node --test test/" },
+  "dependencies": {
+    "@foodiego/geo": "workspace:*",
+    "@foodiego/realtime": "workspace:*",
+    "express": "^4.19.2",
+    "ioredis": "^5.3.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.5",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": { "ioredis-mock": "^8.9.0" }
+}

@@ -1,0 +1,56 @@
+name: e2e-evidence
+
+# Brings the full compose stack up on a GitHub runner, runs every evidence flow in Playwright with
+# video + trace + named screenshots, and uploads everything as the `e2e-evidence` artifact.
+on:
+  push:
+    branches: [feat/v2-update]
+  workflow_dispatch:
+
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      WEB_URL: http://localhost
+      GATEWAY_URL: http://localhost:3000
+      GRAFANA_URL: http://localhost:3100
+      EVIDENCE_DIR: ${{ github.workspace }}/docs/e2e-evidence/2026-12-09
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start the stack (without sonarqube)
+        run: |
+          docker compose up -d --build $(docker compose config --services | grep -vi sonar | tr '\n' ' ')
+          for i in $(seq 1 60); do
+            bad=$(docker ps --format '{{.Names}} {{.Status}}' | grep -E "\(health: starting\)|unhealthy" || true)
+            [ -z "$bad" ] && break; sleep 5
+          done
+          docker ps --format '{{.Names}} {{.Status}}'
+      - name: Seed demo data
+        run: pnpm demo:reset
+      - name: Install Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Playwright evidence flows
+        run: pnpm --filter web exec playwright test -c ../../tests/e2e/playwright.evidence.config.ts
+      - name: Index
+        if: always()
+        run: node scripts/e2e/build-evidence-readme.mjs
+      - name: Dump container logs
+        if: always()
+        run: |
+          mkdir -p "$EVIDENCE_DIR/logs"
+          for c in $(docker ps -a --format '{{.Names}}'); do docker logs --tail 400 "$c" > "$EVIDENCE_DIR/logs/$c.log" 2>&1 || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-evidence
+          path: docs/e2e-evidence/2026-12-09
+          retention-days: 30

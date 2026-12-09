@@ -134,11 +134,18 @@ export async function waitStatus(orderId, status, token, timeoutMs = 20_000) {
 export async function releaseDriverFromStaleOrder(driverToken) {
   const me = await gw('GET', '/api/v1/location/me', { token: driverToken });
   const orderId = me.data?.data?.orderId || me.data?.orderId;
+  const phase = me.data?.data?.phase || me.data?.phase;
   if (!orderId) return false;
-  await gw('POST', `/api/v1/admin/orders/${orderId}/resolve`, {
-    token: await adminToken(),
-    body: { action: 'CANCELLED', reason: 'e2e cleanup of a previous test' },
-  });
+  if (phase === 'PICKED_UP') {
+    await gw('POST', `/api/v1/admin/orders/${orderId}/resolve`, {
+      token: await adminToken(),
+      body: { action: 'CANCELLED', reason: 'e2e cleanup of a previous test' },
+    });
+  } else {
+    // ASSIGNED: the driver gives the order back, then its customer cancels it so nobody is offered it again.
+    await gw('POST', `/api/v1/dispatch/orders/${orderId}/release`, { token: driverToken, body: {} });
+    await gw('POST', `/api/v1/orders/${orderId}/cancel`, { token: await tokenOf('customer1'), body: {} });
+  }
   await sleep(1500);
   return true;
 }

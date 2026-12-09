@@ -47,6 +47,15 @@ const post = (who, status) =>
   request(app).post(`/orders/${ORDER}/driver-status`).set('Authorization', who).send({ status });
 
 describe('POST /orders/:id/driver-status', () => {
+  test('a malformed order id is a 400, not a 500', async () => {
+    const r = await request(app)
+      .post('/orders/not-a-uuid/driver-status')
+      .set('Authorization', tok(DRIVER, 'driver'))
+      .send({ status: 'PICKED_UP' });
+    expect(r.status).toBe(400);
+    expect(r.body.code).toBe('INVALID_ORDER_ID');
+  });
+
   test('another driver: 403 NOT_YOUR_ORDER and nothing changes', async () => {
     const res = await post(tok(OTHER_DRIVER, 'driver'), 'PICKED_UP');
     expect(res.status).toBe(403);

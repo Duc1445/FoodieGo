@@ -37,6 +37,8 @@ export function createApp({
     rateLimit({
       windowMs: 15 * 60 * 1000,
       max: 5000,
+      // GPS pings (2/s per driver) are throttled per driver by location-service, not per IP.
+      skip: (req) => normPath(req.originalUrl).startsWith('/api/v1/location'),
       message: { success: false, message: 'Too many requests, please try again later.' },
     }),
   );
@@ -90,6 +92,16 @@ export function createApp({
     }),
   );
   app.use(
+    '/api/v1/auth',
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: Number(env.AUTH_RATE_LIMIT_MAX) || 400,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { success: false, message: 'Too many login attempts, please try again later.' },
+    }),
+  );
+  app.use(
     ['/api/v1/auth', '/api/v1/users', '/api/v1/admin/users', '/api/v1/admin/merchants'],
     proxy(identity),
   );
@@ -116,12 +128,18 @@ export function createApp({
       '/api/v1/admin/orders',
       '/api/v1/admin/stats',
       '/api/v1/orders',
+      '/api/v1/rides',
       '/api/v1/cart',
       '/api/v1/delivery',
       '/api/v1/promotions',
       '/api/v1/support',
     ],
     proxy(order),
+  );
+  app.use('/api/v1/location', proxy(env.LOCATION_SERVICE_URL || 'http://location-service:3007'));
+  app.use(
+    ['/api/v1/dispatch', '/api/v1/admin/live'],
+    proxy(env.DISPATCH_SERVICE_URL || 'http://dispatch:3008'),
   );
   // A payment is readable by whoever may read its order: order-service decides.
   const canReadOrder = async (req, res, next) => {

@@ -13,6 +13,9 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 
 # Build
+ARG VITE_REALTIME_URL
+ARG VITE_DEMO_MODE
+ENV VITE_REALTIME_URL=$VITE_REALTIME_URL VITE_DEMO_MODE=$VITE_DEMO_MODE
 WORKDIR /app/apps/web
 RUN pnpm run build
 

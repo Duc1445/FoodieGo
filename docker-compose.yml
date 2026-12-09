@@ -94,8 +94,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      CITIES_FILE: /app/config/cities.json
       SERVICE_NAME: identity-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
+    volumes:
+      - ./config:/app/config
     ports:
       - '3001:3001'
     depends_on:
@@ -162,9 +165,12 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:3001
       RESTAURANT_SERVICE_URL: http://restaurant-service:3002
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
+      CITIES_FILE: /app/config/cities.json
       SERVICE_NAME: order-service
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
+    volumes:
+      - ./config:/app/config
     ports:
       - '3003:3003'
     depends_on:
@@ -284,6 +290,178 @@ services:
       retries: 3
 
   # ─────────────────────────────────────────────
+  # LIVE: LOCATION / DISPATCH x2 / REALTIME / DRIVER BOT
+  # ─────────────────────────────────────────────
+  location-service:
+    build:
+      context: .
+      dockerfile: ./apps/location-service/Dockerfile
+    container_name: foodiego-location-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3007
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      DATABASE_URL: postgresql://${POSTGRES_USER:-foodiego}:${POSTGRES_PASSWORD:-foodiego123}@postgres:5432/${POSTGRES_DB:-foodiego}
+      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey}
+      CITIES_FILE: /app/config/cities.json
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SERVICE_NAME: location-service
+    ports:
+      - '3007:3007'
+    volumes:
+      - ./config:/app/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - foodiego-net
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3007/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  dispatch-1:
+    build:
+      context: .
+      dockerfile: ./apps/dispatch-service/Dockerfile
+    container_name: foodiego-dispatch-1
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3008
+      INSTANCE_ID: dispatch-1
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
+      ORDER_SERVICE_URL: http://order-service:3003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
+      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey}
+      CITIES_FILE: /app/config/cities.json
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SERVICE_NAME: dispatch-1
+    ports:
+      - '3008:3008'
+    volumes:
+      - ./config:/app/config
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      foodiego-net:
+        aliases:
+          - dispatch
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3008/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  dispatch-2:
+    build:
+      context: .
+      dockerfile: ./apps/dispatch-service/Dockerfile
+    container_name: foodiego-dispatch-2
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3008
+      INSTANCE_ID: dispatch-2
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672
+      ORDER_SERVICE_URL: http://order-service:3003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
+      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey}
+      CITIES_FILE: /app/config/cities.json
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SERVICE_NAME: dispatch-2
+    volumes:
+      - ./config:/app/config
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      foodiego-net:
+        aliases:
+          - dispatch
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3008/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  realtime-gateway:
+    build:
+      context: .
+      dockerfile: ./apps/realtime-gateway/Dockerfile
+    container_name: foodiego-realtime-gateway
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3009
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey}
+      ORDER_SERVICE_URL: http://order-service:3003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
+      ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost:8080,http://localhost}
+      SERVICE_NAME: realtime-gateway
+    ports:
+      - '3009:3009'
+    depends_on:
+      redis:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      - foodiego-net
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3009/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  driver-bot:
+    build:
+      context: .
+      dockerfile: ./apps/driver-bot/Dockerfile
+    container_name: foodiego-driver-bot
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      GATEWAY_URL: http://gateway:3000
+      REALTIME_URL: ws://realtime-gateway:3009
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+      SIM_ACCOUNTS_FILE: /app/sim/sim-accounts.json
+      SIM_PASSWORD: ${SIM_PASSWORD:-123456}
+      CITIES_FILE: /app/config/cities.json
+      # Bots start at 0; admin adds them from the live map ("bots" button).
+      BOTS_DANANG: ${BOTS_DANANG:-0}
+      BOTS_HUE: ${BOTS_HUE:-0}
+      SERVICE_NAME: driver-bot
+    volumes:
+      - ./config:/app/config
+      - ./scripts/demo/data/v1/sim-accounts.json:/app/sim/sim-accounts.json:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+      realtime-gateway:
+        condition: service_healthy
+    networks:
+      - foodiego-net
+
+  # ─────────────────────────────────────────────
   # API GATEWAY
   # ─────────────────────────────────────────────
   gateway:
@@ -301,6 +479,9 @@ services:
       ORDER_SERVICE_URL: http://order-service:3003
       PAYMENT_SERVICE_URL: http://payment-service:3005
       CHAT_REVIEW_URL: http://chat-review-service:3006
+      LOCATION_SERVICE_URL: http://location-service:3007
+      DISPATCH_SERVICE_URL: http://dispatch:3008
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-400}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
       SERVICE_NAME: gateway
@@ -481,6 +662,9 @@ services:
     build:
       context: .
       dockerfile: ./apps/web/Dockerfile
+      args:
+        VITE_REALTIME_URL: ${VITE_REALTIME_URL:-ws://localhost:3009}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-true}
     container_name: foodiego-web
     restart: unless-stopped
     ports:

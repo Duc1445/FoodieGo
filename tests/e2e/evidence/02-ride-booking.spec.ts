@@ -30,6 +30,7 @@ test('flow 2: ride booking, offer modal, trip, driver review and a customer canc
   await cust.page.getByRole('button', { name: /^Đặt xe$/ }).click();
   await cust.page.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20_000 });
   const orderId = cust.page.url().match(/\/orders\/([0-9a-f-]{36})/)![1];
+  await expect(cust.page.getByTestId('order-status-badge').or(cust.page.getByText(/SEARCHING_DRIVER|Searching Driver/i)).first()).toBeVisible({ timeout: 20_000 });
   await cust.shot('booked-searching');
   const take = drv.page.getByRole('button', { name: /^Nhận$/ });
   await expect(take).toBeVisible({ timeout: 40_000 });
@@ -79,6 +80,7 @@ test('flow 2: ride booking, offer modal, trip, driver review and a customer canc
   await api(driverTok, 'POST', '/location/offline', {}); // nobody to take it: stays SEARCHING_DRIVER
   await cust.page.getByRole('button', { name: /^Đặt xe$/ }).click();
   await cust.page.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20_000 });
+  await expect(cust.page.getByTestId('order-status-badge').or(cust.page.getByText(/SEARCHING_DRIVER|Searching Driver/i)).first()).toBeVisible({ timeout: 20_000 });
   await cust.shot('second-ride-searching');
   await cust.page.getByTestId('cancel-order-button').click();
   const confirm = cust.page.getByTestId('confirm-cancel-order');

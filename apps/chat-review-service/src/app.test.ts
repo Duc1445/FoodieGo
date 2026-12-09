@@ -14,11 +14,13 @@ function memStore(): Store {
     async listMessages(id) { return msgs.filter((m) => m.orderId === id); },
     async addMessage(m) { const x = { ...m, id: String(msgs.length), createdAt: 'now' }; msgs.push(x); return x; },
     async addReview(r) {
-      if (revs.some((x) => x.orderId === r.orderId)) return null;
+      if (revs.some((x) => x.orderId === r.orderId && x.targetType === r.targetType)) return null;
       const x = { ...r, id: String(revs.length), isActive: true, createdAt: 'now', updatedAt: 'now' }; revs.push(x); return x;
     },
     async listReviews(id) { return revs.filter((r) => r.restaurantId === id); },
     async rating(id) { const l = revs.filter((r) => r.restaurantId === id); return { averageRating: l.reduce((a, r) => a + r.rating, 0) / (l.length || 1), totalReviews: l.length }; },
+    async listDriverReviews(id) { return revs.filter((r) => r.driverId === id); },
+    async driverRating(id) { const l = revs.filter((r) => r.driverId === id); return { averageRating: l.reduce((a, r) => a + r.rating, 0) / (l.length || 1), totalReviews: l.length }; },
     async reviewByOrder(id) { return revs.find((r) => r.orderId === id) ?? null; },
   };
 }

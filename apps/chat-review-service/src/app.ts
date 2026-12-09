@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import type { Store } from './store.js';
 
 export interface OrderInfo {
-  orderId: string; status: string; customerId: string; driverId: string | null; restaurantId: string; merchantUserIds: string[];
+  orderId: string; status: string; customerId: string; driverId: string | null; restaurantId: string | null; merchantUserIds: string[];
+  serviceType?: string;
 }
 /** resolves null on 404, throws when order-service is unreachable/erroring */
 export type OrderLookup = (orderId: string) => Promise<OrderInfo | null>;
@@ -20,7 +21,9 @@ export function httpOrderLookup(baseUrl: string, token: string): OrderLookup {
     });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`order-service ${r.status}`);
-    return (await r.json()) as OrderInfo;
+    const o = (await r.json()) as any;
+    // order-service exposes the buyer as customerId and/or userId
+    return { ...o, customerId: o.customerId ?? o.userId } as OrderInfo;
   };
 }
 
@@ -81,6 +84,16 @@ export function createApp(opts: { store: Store; lookupOrder: OrderLookup; intern
         return send(200, { success: true, data: await store.listReviews(restaurantId, limit, (page - 1) * limit) });
       }
 
+      const byDriver = req.method === 'GET' ? path.match(/^\/reviews\/driver\/([^/]+)$/) : null;
+      if (byDriver) {
+        const driverId = decodeURIComponent(byDriver[1]);
+        if (!UUID.test(driverId)) return fail(400, 'INVALID_DRIVER_ID');
+        const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '10', 10) || 10, 1), 100);
+        const page = Math.max(parseInt(url.searchParams.get('page') || '1', 10) || 1, 1);
+        const [data, rating] = await Promise.all([store.listDriverReviews(driverId, limit, (page - 1) * limit), store.driverRating(driverId)]);
+        return send(200, { success: true, data, rating });
+      }
+
       const byOrder = req.method === 'GET' ? path.match(/^\/reviews\/order\/([^/]+)$/) : null;
       if (byOrder) {
         if (!UUID.test(byOrder[1])) return fail(400, 'INVALID_ORDER_ID');
@@ -108,15 +121,24 @@ export function createApp(opts: { store: Store; lookupOrder: OrderLookup; intern
       if (isPostReview) {
         if (order.customerId !== userId) return fail(403, 'FORBIDDEN');
         if (order.status !== 'DELIVERED') return fail(409, 'ORDER_NOT_DELIVERED');
+        const isRide = order.serviceType === 'RIDE';
+        const target = isRide ? 'DRIVER' : 'RESTAURANT';
+        if (body.target != null && body.target !== target) return fail(400, 'INVALID_TARGET');
+        if (isRide && !order.driverId) return fail(409, 'NO_DRIVER');
         const rating = body.rating;
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(400, 'INVALID_RATING');
         const comment = body.comment == null ? null : String(body.comment);
         if (comment !== null && comment.length > 2000) return fail(400, 'INVALID_COMMENT');
-        const review = await store.addReview({ userId, restaurantId: order.restaurantId, orderId, rating, comment });
+        const review = await store.addReview({
+          userId, orderId, rating, comment, targetType: target,
+          restaurantId: isRide ? null : order.restaurantId, driverId: isRide ? order.driverId : null,
+        });
         if (!review) return fail(409, 'REVIEW_ALREADY_EXISTS');
         return send(201, { success: true, data: review });
       }
 
+      // RIDE orders have no merchant: only the customer and the driver may chat.
+      if (order.serviceType === 'RIDE' && role === 'merchant') return fail(403, 'FORBIDDEN');
       const participant = order.customerId === userId || order.driverId === userId || (order.merchantUserIds ?? []).includes(userId);
       if (!participant && role !== 'admin') return fail(403, 'FORBIDDEN');
       if (req.method === 'GET') {

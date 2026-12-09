@@ -223,3 +223,51 @@ export async function apiCreateOrder(customerToken: string, paymentMethod = 'CAR
   if (!orderId) throw new Error('Missing orderId from API checkout');
   return orderId;
 }
+
+async function postJson(token: string, urlPath: string, body: unknown = {}): Promise<Response> {
+  return fetch(`${GATEWAY_URL}${urlPath}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Pickup point of an order, read as admin. */
+export async function apiOrderPickup(orderId: string): Promise<{ lat: number; lng: number }> {
+  const admin = await apiLogin(SEEDED.ADMIN_EMAIL);
+  const res = await fetch(`${GATEWAY_URL}/api/v1/orders/${orderId}`, { headers: { Authorization: `Bearer ${admin}` } });
+  const json = (await res.json()) as { data?: { pickup?: { lat: number; lng: number } } };
+  const pickup = json.data?.pickup;
+  if (!pickup) throw new Error(`Order ${orderId} has no pickup: ${JSON.stringify(json)}`);
+  return pickup;
+}
+
+/** Driver goes online and pings once at the point (the location API is the only way to be seen by dispatch). */
+export async function apiDriverOnlineAt(driverToken: string, lat: number, lng: number): Promise<void> {
+  const on = await postJson(driverToken, '/api/v1/location/online');
+  if (!on.ok) throw new Error(`location/online: ${on.status}`);
+  const p = await postJson(driverToken, '/api/v1/location/ping', { lat, lng, recordedAtMs: Date.now() });
+  if (p.status !== 202) throw new Error(`location/ping: ${p.status}`);
+}
+
+/** Driver at the pickup -> wait for the offer -> accept (API flavour of the offer modal). */
+export async function apiDriverTakesOrder(driverToken: string, orderId: string): Promise<void> {
+  const pickup = await apiOrderPickup(orderId);
+  await apiDriverOnlineAt(driverToken, pickup.lat, pickup.lng);
+  for (let i = 0; i < 50; i += 1) {
+    const r = await fetch(`${GATEWAY_URL}/api/v1/dispatch/offers/current`, { headers: { Authorization: `Bearer ${driverToken}` } });
+    const offer = ((await r.json()) as { data?: { orderId?: string } | null }).data;
+    if (offer?.orderId === orderId) {
+      const acc = await postJson(driverToken, `/api/v1/dispatch/offers/${orderId}/accept`);
+      if (!acc.ok) throw new Error(`offer accept: ${acc.status}`);
+      return;
+    }
+    await new Promise((r2) => setTimeout(r2, 500));
+  }
+  throw new Error(`No offer for order ${orderId}`);
+}
+
+export async function apiDriverStatus(driverToken: string, orderId: string, status: 'PICKED_UP' | 'DELIVERED'): Promise<void> {
+  const res = await postJson(driverToken, `/api/v1/orders/${orderId}/driver-status`, { status });
+  if (!res.ok) throw new Error(`driver-status ${status}: ${res.status}`);
+}

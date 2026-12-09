@@ -12,6 +12,9 @@ export const CONFIG = {
   CHAT_URL: (process.env.CHAT_URL || process.env.CHAT_SERVICE_URL || 'http://localhost:3006').replace(/\/+$/, ''),
   PAYMENT_URL: (process.env.PAYMENT_URL || 'http://localhost:3005').replace(/\/+$/, ''),
   INVENTORY_URL: (process.env.INVENTORY_URL || 'http://localhost:3004').replace(/\/+$/, ''),
+  LOCATION_URL: (process.env.LOCATION_URL || 'http://localhost:3007').replace(/\/+$/, ''),
+  DISPATCH_URL: (process.env.DISPATCH_URL || 'http://localhost:3008').replace(/\/+$/, ''),
+  REALTIME_URL: (process.env.REALTIME_URL || 'ws://localhost:3009').replace(/\/+$/, ''),
   JWT_SECRET: process.env.JWT_SECRET || 'supersecretjwtkey',
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || 'mock-secret',
   INTERNAL_SERVICE_TOKEN: process.env.INTERNAL_SERVICE_TOKEN || 'dev-only-internal-token',
@@ -68,6 +71,14 @@ export const ACCOUNTS = {
     password: CONFIG.DEMO_PASSWORD,
     role: 'driver',
   },
+};
+
+// Human-driver accounts (driver3 is seeded by migration 012, not in ACCOUNTS above).
+ACCOUNTS.driver3 = {
+  id: '00000000-0000-4000-3333-000000000003',
+  email: 'driver3@foodiego.com',
+  password: CONFIG.DEMO_PASSWORD,
+  role: 'driver',
 };
 
 export const SEEDED_IDS = {

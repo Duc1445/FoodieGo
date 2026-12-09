@@ -2,6 +2,16 @@ import crypto from 'node:crypto';
 import { ACCOUNTS, SEEDED_IDS } from './config.mjs';
 import { loginAccount } from './auth.mjs';
 import { gw, unwrap, waitFor } from './http.mjs';
+import {
+  acceptOffer,
+  adminToken,
+  driverOnlineAt,
+  driverStatus,
+  getOrderRaw,
+  onlyDriverOnline,
+  setBots,
+  waitForOffer,
+} from './live.mjs';
 
 export function normalizeOrder(rawOrder) {
   if (!rawOrder || typeof rawOrder !== 'object') return null;
@@ -329,76 +339,61 @@ export async function transitionOrder(token, orderId, toState, { body = {}, head
   return res;
 }
 
-export async function listDeliveries(token, query = '') {
-  const suffix = query ? (query.startsWith('?') ? query : `?${query}`) : '';
-  const res = await gw('GET', `/api/v1/delivery${suffix}`, { token });
-  return {
-    res,
-    deliveries: res.status === 200 ? unwrap(res.data) || [] : [],
-  };
-}
+// ---- driver flow (v2 live dispatch) ----------------------------------------------------
+// The self-accept queue is gone (PATCH /delivery/:id/accept -> 410 SELF_ACCEPT_REMOVED).
+// A driver goes online at the pickup point, waits for the dispatch offer, accepts it, then
+// moves the order with POST /orders/:id/driver-status. The old helper names are kept so the
+// legacy suites keep reading the same; "delivery.id" is now simply the order id.
 
-export async function getDeliveryByOrder(token, orderId) {
-  const res = await gw('GET', `/api/v1/delivery/order/${orderId}`, { token });
-  return {
-    res,
-    delivery: res.status === 200 ? unwrap(res.data) : null,
-  };
+let botsCleared = false;
+async function ensureNoBots() {
+  if (botsCleared) return;
+  botsCleared = true;
+  try {
+    await setBots(await adminToken(), 'danang', 0);
+  } catch {
+    // demo endpoints off (DEMO_MODE=false): there are no bots to keep out of the way
+  }
 }
 
 export async function acceptDeliveryForOrder(driverToken, orderId) {
-  const found = await waitFor(
-    async () => {
-      const byOrder = await getDeliveryByOrder(driverToken, orderId);
-      if (byOrder.delivery?.id) return byOrder.delivery;
-      const waiting = await listDeliveries(driverToken, `orderId=${orderId}`);
-      const match = waiting.deliveries.find((d) => d.orderId === orderId || d.order_id === orderId);
-      if (match?.id) return match;
-      return false;
-    },
-    { timeoutMs: 12_000, intervalMs: 150, label: `delivery record for ${orderId}` }
-  );
-
-  const acceptRes = await gw('PATCH', `/api/v1/delivery/${found.id}/accept`, {
-    token: driverToken,
-  });
-  return { delivery: found, acceptRes };
+  await ensureNoBots();
+  let key = null;
+  for (const k of ['driver1', 'driver2', 'driver3']) {
+    if ((await loginAccount(k)).token === driverToken) key = k;
+  }
+  const order = await getOrderRaw(await adminToken(), orderId);
+  const pickup = order?.pickup;
+  if (!pickup) throw new Error(`order ${orderId} has no pickup point: ${JSON.stringify(order)}`);
+  if (key) await onlyDriverOnline(key);
+  await driverOnlineAt(driverToken, pickup.lat, pickup.lng);
+  await waitForOffer(driverToken, orderId, 25_000, pickup);
+  const acceptRes = await acceptOffer(driverToken, orderId);
+  return { delivery: { id: orderId, orderId }, acceptRes };
 }
 
+const DRIVER_STATUS = { picked_up: 'PICKED_UP', delivering: 'PICKED_UP', delivered: 'DELIVERED' };
+
+/** deliveryId is the order id. Kept under the old name for the legacy suites. */
 export async function updateDeliveryStatus(driverToken, deliveryId, status) {
-  return gw('PATCH', `/api/v1/delivery/${deliveryId}/status`, {
-    token: driverToken,
-    body: { status },
-  });
+  return driverStatus(driverToken, deliveryId, DRIVER_STATUS[status] || String(status).toUpperCase());
 }
 
 export async function advanceOrderToDelivered({ customerToken, driverToken, orderId, cod = false }) {
   await acceptAndSearch(customerToken, orderId, { cod });
   const { delivery, acceptRes } = await acceptDeliveryForOrder(driverToken, orderId);
   if (acceptRes.status >= 400) {
-    const tr = await transitionOrder(driverToken, orderId, 'ASSIGNED');
-    if (tr.status >= 400) {
-      throw new Error(`Driver accept failed: delivery=${acceptRes.status} transition=${tr.status}`);
-    }
+    throw new Error(`Driver accept failed: status=${acceptRes.status} body=${acceptRes.text}`);
   }
   await waitForOrderStatus(customerToken, orderId, 'ASSIGNED', { timeoutMs: 10_000 });
 
-  let pickupRes = await updateDeliveryStatus(driverToken, delivery.id, 'picked_up');
-  if (pickupRes.status === 400) {
-    pickupRes = await updateDeliveryStatus(driverToken, delivery.id, 'delivering');
-  }
-  if (pickupRes.status >= 400) {
-    pickupRes = await transitionOrder(driverToken, orderId, 'PICKED_UP');
-  }
+  const pickupRes = await driverStatus(driverToken, orderId, 'PICKED_UP');
   if (pickupRes.status >= 400) {
     throw new Error(`Driver pickup failed: status=${pickupRes.status} body=${pickupRes.text}`);
   }
   await waitForOrderStatus(customerToken, orderId, 'PICKED_UP', { timeoutMs: 10_000 });
 
-  let deliverRes = await updateDeliveryStatus(driverToken, delivery.id, 'delivered');
-  if (deliverRes.status >= 400) {
-    deliverRes = await transitionOrder(driverToken, orderId, 'DELIVERED');
-  }
+  const deliverRes = await driverStatus(driverToken, orderId, 'DELIVERED');
   if (deliverRes.status >= 400) {
     throw new Error(`Driver deliver failed: status=${deliverRes.status} body=${deliverRes.text}`);
   }

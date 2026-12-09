@@ -4,6 +4,9 @@ const { test, expect } = (pw as unknown as { default?: typeof pw }).default ?? p
 import {
   WEB_URL,
   SEEDED,
+  apiDriverOnlineAt,
+  apiLogin,
+  apiOrderPickup,
   createFourRoleContexts,
   customerPlaceOrderViaUI,
   loginAdminUI,
@@ -54,8 +57,8 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
 
       // Driver must not see the order before the restaurant accepts
       await loginDriverUI(driverPage);
-      await driverPage.goto(`${WEB_URL}/driver/available`);
-      await expect(driverPage.getByText(`Order #${orderId.slice(0, 8)}`)).toHaveCount(0);
+      await driverPage.goto(`${WEB_URL}/driver`);
+      await expect(driverPage.getByRole('button', { name: /^Nhận$/ })).toHaveCount(0);
 
       // Merchant accepts (data-testid merchant-accept) -> SEARCHING_DRIVER
       const acceptBtn = merchantPage.getByTestId('merchant-accept');
@@ -78,14 +81,15 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await sendChatMessageUI(merchantPage, merchMsg);
 
       // T1-F10-3: Driver logs in on :8080/driver/login, accepts order, picks up, and chats
-      await driverPage.goto(`${WEB_URL}/driver/available`);
       const orderShort = `Order #${orderId.slice(0, 8)}`;
-      await expect(driverPage.getByText(orderShort).first()).toBeVisible({ timeout: 20_000 });
-
-      const targetCard = driverPage.locator('div').filter({ hasText: orderShort }).filter({
-        has: driverPage.getByRole('button', { name: /Accept Order/i }),
-      }).last();
-      await targetCard.getByRole('button', { name: /Accept Order/i }).click();
+      // Dispatch offers the order to the driver standing at the pickup point; the driver accepts in the modal.
+      const driverToken = await apiLogin(SEEDED.DRIVER_1_EMAIL);
+      const pickup = await apiOrderPickup(orderId);
+      await apiDriverOnlineAt(driverToken, pickup.lat, pickup.lng);
+      await driverPage.goto(`${WEB_URL}/driver`);
+      const takeBtn = driverPage.getByRole('button', { name: /^Nhận$/ });
+      await expect(takeBtn).toBeVisible({ timeout: 30_000 });
+      await takeBtn.click();
       await driverPage.waitForURL('**/driver/active', { timeout: 15_000 });
 
       // Open driver order detail page /driver/orders/:id

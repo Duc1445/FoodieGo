@@ -6,6 +6,7 @@ import { loginAccount } from '../helpers/auth.mjs';
 import { queryDb } from '../helpers/docker.mjs';
 import { extractErrorCode, gw, sleep, waitFor } from '../helpers/http.mjs';
 import { pspBody, sendWebhook } from '../helpers/webhook.mjs';
+import { adminToken, currentOffer, snapshot } from '../helpers/live.mjs';
 import {
   acceptDeliveryForOrder,
   addToCartAndCheckout,
@@ -13,11 +14,9 @@ import {
   discoverCatalog,
   getOrder,
   getPayment,
-  listDeliveries,
   transitionOrder,
   updateDeliveryStatus,
   acceptAndSearch,
-  getDeliveryByOrder,
   merchantAccept,
   merchantReject,
   waitForOrderStatus,
@@ -64,7 +63,7 @@ test('T1-F3-3: CARD auto-authorizes -> PaymentAuthorized -> order stays CREATED 
   assert.equal(payment.status, 'AUTHORIZED');
 });
 
-test('T1-F3-4: SEARCHING_DRIVER order becomes visible in driver available deliveries queue', async () => {
+test('T1-F3-4: SEARCHING_DRIVER order is listed by dispatch (admin live snapshot) and offered to no one yet', async () => {
   const customer = await loginAccount('customer1');
   const driver = await loginAccount('driver1');
   const catalog = await discoverCatalog();
@@ -74,12 +73,14 @@ test('T1-F3-4: SEARCHING_DRIVER order becomes visible in driver available delive
   });
   await acceptAndSearch(customer.token, orderId);
 
-  const { res, deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
-  assert.equal(res.status, 200);
-  assert.ok(
-    deliveries.some((d) => d.orderId === orderId || d.order_id === orderId),
-    `Order ${orderId} must be exposed in delivery queue`
+  const admin = await adminToken();
+  await waitFor(
+    async () => (await snapshot(admin, 'danang')).searching.some((s) => s.orderId === orderId),
+    { timeoutMs: 15_000, label: `order ${orderId} in dispatch searching list` }
   );
+  // Nobody is online next to it, so the driver has no offer for it.
+  const offer = await currentOffer(driver.token);
+  assert.ok(!offer || offer.orderId !== orderId);
 });
 
 test('T1-F3-5: Signed AUTHORIZED PSP webhook on CARD_HOLD order makes the order ready; merchant accept -> SEARCHING_DRIVER', async () => {
@@ -512,7 +513,7 @@ test('T4-W05: Multi-failure saga workload (CARD_DECLINED + out-of-stock + cancel
   assert.equal(settled.status, 'CREATED');
 });
 
-test('T5-M01: Ready order stays CREATED with no waiting delivery until the restaurant accepts', async () => {
+test('T5-M01: Ready order stays CREATED and is not dispatched until the restaurant accepts', async () => {
   const customer = await loginAccount('customer1');
   const driver = await loginAccount('driver1');
   const catalog = await discoverCatalog();
@@ -526,16 +527,13 @@ test('T5-M01: Ready order stays CREATED with no waiting delivery until the resta
   const { order } = await getOrder(customer.token, orderId);
   assert.equal(order.status, 'CREATED');
   assert.ok(!order.merchantAcceptedAt, 'merchantAcceptedAt must be empty before accept');
-  const { deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
-  assert.ok(
-    !deliveries.some((d) => d.orderId === orderId || d.order_id === orderId),
-    'driver must not see an unaccepted order'
-  );
-  const byOrder = await getDeliveryByOrder(driver.token, orderId);
-  assert.ok(!byOrder.delivery?.id, 'no delivery record before accept');
+  const offer = await currentOffer(driver.token);
+  assert.ok(!offer || offer.orderId !== orderId, 'driver must not be offered an unaccepted order');
+  const snap = await snapshot(await adminToken(), 'danang');
+  assert.ok(!snap.searching.some((s) => s.orderId === orderId), 'dispatch must not list an unaccepted order');
 });
 
-test('T5-M02: merchant-accept (owning merchant) -> SEARCHING_DRIVER, delivery visible to driver, repeat is idempotent 200', async () => {
+test('T5-M02: merchant-accept (owning merchant) -> SEARCHING_DRIVER, dispatched, repeat is idempotent 200', async () => {
   const customer = await loginAccount('customer1');
   const merchant = await loginAccount('merchant1');
   const driver = await loginAccount('driver1');
@@ -551,8 +549,10 @@ test('T5-M02: merchant-accept (owning merchant) -> SEARCHING_DRIVER, delivery vi
   const order = await waitForOrderStatus(customer.token, orderId, 'SEARCHING_DRIVER');
   assert.ok(order.merchantAcceptedAt, 'merchantAcceptedAt must be set');
 
-  const { deliveries } = await listDeliveries(driver.token, `orderId=${orderId}`);
-  assert.ok(deliveries.some((d) => d.orderId === orderId || d.order_id === orderId));
+  await waitFor(
+    async () => (await snapshot(await adminToken(), 'danang')).searching.some((s) => s.orderId === orderId),
+    { timeoutMs: 15_000, label: 'accepted order listed by dispatch' }
+  );
 
   const again = await merchantAccept(merchant.token, orderId);
   assert.equal(again.status, 200, `Repeat accept must be idempotent, got ${again.status}`);

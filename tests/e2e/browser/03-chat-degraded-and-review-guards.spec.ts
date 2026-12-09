@@ -6,6 +6,8 @@ import {
   GATEWAY_URL,
   SEEDED,
   apiCreateOrder,
+  apiDriverStatus,
+  apiDriverTakesOrder,
   apiLogin,
   locateChatInput,
   locateChatSendButton,
@@ -18,36 +20,18 @@ import {
 async function apiDeliverOrder(orderId: string): Promise<void> {
   const driverToken = await apiLogin(SEEDED.DRIVER_1_EMAIL);
   const merchantToken = await apiLogin(SEEDED.MERCHANT_1_EMAIL);
-  // The delivery exists only after payment and the restaurant's acceptance.
-  let deliveryId: string | undefined;
-  for (let i = 0; i < 30 && !deliveryId; i += 1) {
-    await fetch(`${GATEWAY_URL}/api/v1/orders/${orderId}/merchant-accept`, {
+  // Dispatch starts only after payment and the restaurant's acceptance; accept until it takes.
+  for (let i = 0; i < 30; i += 1) {
+    const r = await fetch(`${GATEWAY_URL}/api/v1/orders/${orderId}/merchant-accept`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${merchantToken}` },
     });
-    const delRes = await fetch(`${GATEWAY_URL}/api/v1/delivery/order/${orderId}`, {
-      headers: { Authorization: `Bearer ${driverToken}` },
-    });
-    deliveryId = ((await delRes.json()) as { data?: { id?: string } }).data?.id;
-    if (!deliveryId) await new Promise((r) => setTimeout(r, 500));
+    if (r.ok) break;
+    await new Promise((res) => setTimeout(res, 500));
   }
-  if (!deliveryId) {
-    throw new Error(`No delivery found for order ${orderId}`);
-  }
-  await fetch(`${GATEWAY_URL}/api/v1/delivery/${deliveryId}/accept`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${driverToken}` },
-  });
-  await fetch(`${GATEWAY_URL}/api/v1/delivery/${deliveryId}/status`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${driverToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'picked_up' }),
-  });
-  await fetch(`${GATEWAY_URL}/api/v1/delivery/${deliveryId}/status`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${driverToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'delivered' }),
-  });
+  await apiDriverTakesOrder(driverToken, orderId);
+  await apiDriverStatus(driverToken, orderId, 'PICKED_UP');
+  await apiDriverStatus(driverToken, orderId, 'DELIVERED');
 }
 
 test.describe('F11, T3-P12 & T4-W07: Review Guards, Empty Chat Guard & Graceful Degraded Chat UI', () => {

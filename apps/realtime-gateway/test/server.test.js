@@ -49,6 +49,12 @@ test('no token -> 4401; bad token -> 4401', async () => {
   await s.close();
 });
 
+test('customer asking for a city channel is 4403 (wrong role), not 4400', async () => {
+  const s = await start();
+  assert.equal(await s.connect('?city=danang', tok('c1', 'customer')).closed, 4403);
+  await s.close();
+});
+
 test('customer: wrong order 4403, own order receives', async () => {
   const s = await start();
   assert.equal(await s.connect('?orderId=o1', tok('c2', 'customer')).closed, 4403);

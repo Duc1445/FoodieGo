@@ -57,12 +57,14 @@ test('T11-14b: a driverId in the ping body is ignored, the position is written f
   await driverOnlineAt(d1, DANANG.a.lat, DANANG.a.lng);
   await driverOnlineAt(d2, DANANG.a.lat, DANANG.a.lng);
 
-  const res = await ping(d2, { ...DANANG.b, recordedAtMs: Date.now(), driverId: ACCOUNTS.driver1.id });
+  // ~55 m from A: a jump to B (2 km) within milliseconds is a GPS teleport and is dropped by design.
+  const near = { lat: DANANG.a.lat + 0.0005, lng: DANANG.a.lng };
+  const res = await ping(d2, { ...near, recordedAtMs: Date.now(), driverId: ACCOUNTS.driver1.id });
   assert.equal(res.status, 202, res.text);
 
   const m2 = await me(d2);
   const m1 = await me(d1);
-  assert.ok(Math.abs(Number(m2.lat) - DANANG.b.lat) < 1e-6, `driver2 moved to B, got ${m2.lat}`);
+  assert.ok(Math.abs(Number(m2.lat) - near.lat) < 1e-6, `driver2 moved next to A, got ${m2.lat}`);
   assert.ok(Math.abs(Number(m1.lat) - DANANG.a.lat) < 1e-6, `driver1 stayed at A, got ${m1.lat}`);
 });
 

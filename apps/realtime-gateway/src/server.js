@@ -130,6 +130,7 @@ export function createServer({
       ch = channels.driver(user.id);
     } else if (role === 'customer') {
       const orderId = q.get('orderId');
+      if (!orderId && q.get('city')) return close(4403, 'forbidden'); // city channels are admin-only
       if (!orderId) return close(4400, 'orderId required');
       let order;
       try {

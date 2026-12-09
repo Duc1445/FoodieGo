@@ -46,7 +46,8 @@ export class Flow {
       baseURL: WEB_URL,
       permissions: [],
     });
-    await ctx.tracing.start({ screenshots: true, snapshots: true, sources: false });
+    // trace:'on' in the config may already have started tracing on this context
+    await ctx.tracing.start({ screenshots: true, snapshots: true, sources: false }).catch(() => ctx.tracing.startChunk());
     const page = await ctx.newPage();
     this.actors.push({ name, ctx, page });
     const shot = async (label: string) => {

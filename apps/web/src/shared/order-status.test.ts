@@ -14,6 +14,7 @@ describe('order status mapping', () => {
     expect(canCustomerCancel('CREATED', '2026-01-01T00:00:00Z')).toBe(false);
     expect(canMerchantAccept('CREATED', null)).toBe(true);
     expect(canMerchantAccept('CREATED', null, 'AUTHORIZED')).toBe(true);
+    expect(canMerchantAccept('CREATED', null, 'COD_PENDING')).toBe(true); // cash orders are acceptable immediately
     expect(canMerchantAccept('CREATED', null, 'PENDING')).toBe(false);
     expect(canMerchantAccept('SEARCHING_DRIVER', null)).toBe(false);
     expect(canCustomerCancel('SEARCHING_DRIVER', null)).toBe(false);

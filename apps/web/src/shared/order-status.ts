@@ -16,7 +16,7 @@ export const getStatusColor = (status: string): string =>
 export const isTerminalStatus = (status: string): boolean =>
   status === OrderStatus.DELIVERED || status === OrderStatus.CANCELLED || status === OrderStatus.FAILED;
 
-const PAYMENT_OK = ['AUTHORIZED', 'COD', 'CAPTURED', 'PAID'];
+const PAYMENT_OK = ['AUTHORIZED', 'COD', 'COD_PENDING', 'CAPTURED', 'PAID'];
 
 /** Merchant decides only on CREATED orders that are paid/authorized (or COD). Unknown paymentStatus is treated as OK. */
 export const canMerchantAccept = (status: string, merchantAcceptedAt?: string | null, paymentStatus?: string | null): boolean =>

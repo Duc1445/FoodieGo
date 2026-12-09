@@ -27,7 +27,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { browserName: 'chromium', channel: process.env.PW_CHANNEL || undefined },
+      use: {
+        browserName: 'chromium',
+        channel: process.env.PW_CHANNEL || undefined,
+        launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM, args: ['--no-sandbox'] } : {},
+      },
     },
   ],
 });

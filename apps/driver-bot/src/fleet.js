@@ -1,4 +1,6 @@
-const START_GAP_MS = 50; // 20 logins per second
+// 4 logins per second = 240/min, under the gateway auth limit (400/min/IP) even with burst customer logins on top.
+const START_GAP_MS = 250;
+const RETRY_MS = [5000, 10000, 20000, 40000];
 
 export class Fleet {
   // accounts: [{email,cityId}]; makeBot(account)->Bot; burst(city,count)
@@ -12,6 +14,8 @@ export class Fleet {
     this.running = {}; // city -> Bot[]
     this.paused = {}; // city -> Bot[] (peak)
     this.queue = Promise.resolve();
+    this.failures = {}; // city -> consecutive start failures
+    this.retryMs = RETRY_MS;
   }
 
   setCount(city, n) {
@@ -41,16 +45,34 @@ export class Fleet {
       while (list.length < want && free.length) {
         const bot = this.makeBot(free.shift());
         list.push(bot);
-        this.#startLater(bot);
+        this.#startLater(bot, city);
       }
       while (list.length > want) this.#stop(list.pop());
     }
   }
 
-  #startLater(bot) {
+  #startLater(bot, city) {
     this.queue = this.queue
-      .then(() => (bot.stopped ? null : bot.start()))
-      .catch((e) => this.log.error?.(`bot ${bot.email} start failed: ${e.message}`))
+      .then(async () => {
+        if (bot.stopped) return;
+        try {
+          await bot.start();
+          this.failures[city] = 0;
+        } catch (e) {
+          this.log.error?.(`bot ${bot.email} start failed: ${e.message}`);
+          // A bot that never logged in must not count as running: drop it and retry with backoff.
+          bot.stopped = true;
+          const list = this.running[city] ?? [];
+          const i = list.indexOf(bot);
+          if (i >= 0) list.splice(i, 1);
+          const n = (this.failures[city] = (this.failures[city] ?? 0) + 1);
+          const t = setTimeout(
+            () => this.reconcile(),
+            this.retryMs[Math.min(n - 1, this.retryMs.length - 1)],
+          );
+          t.unref?.();
+        }
+      })
       .then(() => new Promise((r) => setTimeout(r, START_GAP_MS)));
   }
 
@@ -78,7 +100,7 @@ export class Fleet {
     for (const b of back) {
       const fresh = this.makeBot({ email: b.email, cityId: city });
       (this.running[city] ??= []).push(fresh);
-      this.#startLater(fresh);
+      this.#startLater(fresh, city);
     }
   }
 }

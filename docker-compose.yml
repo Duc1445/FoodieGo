@@ -481,7 +481,7 @@ services:
       CHAT_REVIEW_URL: http://chat-review-service:3006
       LOCATION_SERVICE_URL: http://location-service:3007
       DISPATCH_SERVICE_URL: http://dispatch:3008
-      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-400}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-3000}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
       SERVICE_NAME: gateway

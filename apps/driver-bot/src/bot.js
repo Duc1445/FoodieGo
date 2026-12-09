@@ -52,12 +52,17 @@ export class Bot {
     } else if (
       m.type === 'OrderStatusChanged' &&
       m.orderId === this.order?.orderId &&
-      m.to === 'CANCELLED'
+      !['ASSIGNED', 'PICKED_UP', 'DELIVERED'].includes(m.to)
     ) {
-      this.phase = 'idle';
-      this.order = null;
-      this.path = [];
+      // CANCELLED, FAILED or a requeue to SEARCHING_DRIVER: the order is no longer ours.
+      this.#reset();
     }
+  }
+
+  #reset() {
+    this.phase = 'idle';
+    this.order = null;
+    this.path = [];
   }
 
   async #accept(offer) {
@@ -146,8 +151,10 @@ export class Bot {
         this.phase = 'idle';
         this.order = null;
       }
-    } catch {
-      // retried on the next tick (path stays exhausted)
+    } catch (e) {
+      // 403/409: the order was requeued, reassigned or cancelled under us. Retrying can never succeed.
+      if (e?.status === 403 || e?.status === 409) this.#reset();
+      // anything else is retried on the next tick (path stays exhausted)
     }
   }
 }

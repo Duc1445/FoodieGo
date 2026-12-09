@@ -200,3 +200,77 @@ test('fleet: setCount scales up/down and respects disabled cities', async () => 
   assert.equal(fleet.count('hue'), 1);
   assert.equal(stopped.length, 2);
 });
+
+test('requeue: order moving back to SEARCHING_DRIVER resets the bot so it accepts new offers', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  try {
+    const { bot, calls, send } = setup(() => 0.5);
+    await bot.start();
+    const offer = (id) => ({
+      type: 'DispatchOffer',
+      orderId: id,
+      pickup: { lat: 16.003, lng: 108.001 },
+      dropoff: { lat: 16.003, lng: 108.004 },
+    });
+    send(offer('o1'));
+    await advance(7000);
+    assert.equal(names(calls, 'accept').length, 1);
+    send({ type: 'OrderStatusChanged', orderId: 'o1', from: 'ASSIGNED', to: 'SEARCHING_DRIVER' });
+    send(offer('o3'));
+    await advance(7000);
+    assert.deepEqual(
+      names(calls, 'accept').map((c) => c[1]),
+      ['o1', 'o3'],
+    );
+    await bot.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('arrive: 403 NOT_YOUR_ORDER resets the bot instead of retrying forever', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  try {
+    const { bot, calls, send } = setup(() => 0.5);
+    bot.http.driverStatus = async (...a) => {
+      calls.push(['status', ...a]);
+      throw Object.assign(new Error('nope'), { status: 403 });
+    };
+    await bot.start();
+    send({
+      type: 'DispatchOffer',
+      orderId: 'o4',
+      pickup: { lat: 16.003, lng: 108.001 },
+      dropoff: { lat: 16.003, lng: 108.004 },
+    });
+    await advance(120000);
+    assert.equal(names(calls, 'status').length, 1, 'one failed attempt, then idle');
+    await bot.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('fleet: a bot whose login fails is dropped from running and retried with backoff', async () => {
+  let attempts = 0;
+  const fleet = new Fleet({
+    accounts: [{ email: 'e0', cityId: 'hue' }],
+    makeBot: (a) => ({
+      email: a.email,
+      start: async () => {
+        if (++attempts < 2) throw new Error('429');
+      },
+      stop: async () => {},
+      enterDeadZone() {},
+    }),
+    log: { error() {} },
+  });
+  fleet.retryMs = [100];
+  fleet.setCount('hue', 1);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(attempts, 1);
+  assert.equal(fleet.count('hue'), 0, 'failed bot not counted');
+  await new Promise((r) => setTimeout(r, 800));
+  assert.equal(attempts, 2);
+  assert.equal(fleet.count('hue'), 1);
+});

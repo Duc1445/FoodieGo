@@ -157,6 +157,7 @@ export async function onlyDriver(adminTok: string, who: string[]) {
 }
 
 export async function driverAt(token: string, p: { lat: number; lng: number }) {
+  await api(token, 'POST', '/location/offline', {}); // resets the server-side speed baseline
   const on = await api(token, 'POST', '/location/online');
   if (!on.status || on.status >= 300) throw new Error(`online ${on.status} ${on.text}`);
   const r = await api(token, 'POST', '/location/ping', { lat: p.lat, lng: p.lng, recordedAtMs: Date.now() });

@@ -100,3 +100,26 @@ test('online/offline toggles status only without an order; customer is 403', asy
   );
   s.close();
 });
+
+test('coming back online clears the speed baseline so the first ping elsewhere is accepted', async () => {
+  const s = await setup();
+  try {
+    await s.call('POST', '/api/v1/location/online');
+    await s.call('POST', '/api/v1/location/ping', { ...P, recordedAtMs: s.clock.t });
+    const far = { lat: P.lat + 0.02, lng: P.lng }; // ~2 km away
+    s.clock.t += 5000;
+    await s.call('POST', '/api/v1/location/ping', { ...far, recordedAtMs: s.clock.t });
+    assert.equal(
+      Number(await s.redis.hget('gf:drv:d1', 'lat')),
+      P.lat,
+      'teleport while online is dropped',
+    );
+    await s.call('POST', '/api/v1/location/offline');
+    await s.call('POST', '/api/v1/location/online');
+    s.clock.t += 1000;
+    await s.call('POST', '/api/v1/location/ping', { ...far, recordedAtMs: s.clock.t });
+    assert.equal(Number(await s.redis.hget('gf:drv:d1', 'lat')), far.lat);
+  } finally {
+    s.close();
+  }
+});

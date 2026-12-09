@@ -62,6 +62,8 @@ export const ping = (driverToken, body) =>
 
 /** online, then one ping at the given point. */
 export async function driverOnlineAt(driverToken, lat, lng) {
+  // offline -> online resets the server's speed baseline: a driver reappearing across town is not a GPS teleport.
+  await driverOffline(driverToken);
   const on = await gw('POST', '/api/v1/location/online', { token: driverToken, body: {} });
   if (on.status !== 200) throw new Error(`location/online: ${on.status} ${on.text}`);
   const p = await ping(driverToken, { lat, lng, recordedAtMs: Date.now() });

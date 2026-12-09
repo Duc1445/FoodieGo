@@ -65,6 +65,9 @@ export function createApp({ redis, pg, cities, now = Date.now, roads = loadRoadG
     const upd = { online: online ? 1 : 0 };
     if (!h.orderId) upd.status = online ? 'AVAILABLE' : 'OFFLINE';
     await redis.hset(keys.drv(id), upd);
+    // A driver who was offline may legitimately reappear elsewhere: forget the last fix so the
+    // 120 km/h plausibility check does not reject the first ping as a teleport.
+    if (online && !h.orderId && h.online !== '1') await redis.hset(keys.drv(id), { ts: 0 });
     res.json({ status: upd.status || h.status });
   };
   app.post('/api/v1/location/online', driver, toggle(true));

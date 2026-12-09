@@ -20,6 +20,8 @@ test('flow 9: stuck PICKED_UP orders handled with the two admin buttons', async 
     await api(drvTok, 'POST', `/orders/${orderId}/driver-status`, { status: 'PICKED_UP' });
     await until(async () => ((await orderOf(adminTok, orderId))?.status === 'PICKED_UP' ? true : null), 15_000, 500, 'PICKED_UP');
     ids.push(orderId);
+    // dispatch learns about PICKED_UP from the order event; rewrite phaseAtMs only after it has written the phase
+    await until(async () => ((await api(drvTok, 'GET', '/location/me')).json?.phase === 'PICKED_UP' ? true : null), 20_000, 500, 'dispatch saw PICKED_UP');
     if (i === 0) {
       // time-accelerate the first order: pretend it was picked up 61 minutes ago, keep the driver "alive".
       sh(`docker exec foodiego-redis redis-cli -a redis123 --no-auth-warning HSET gf:drv:${driverId} phaseAtMs ${Date.now() - 61 * 60_000}`);

@@ -35,12 +35,12 @@ if (!res.elements?.length) throw new Error("no elements: " + JSON.stringify(res)
 const { elements } = res;
 const pos = new Map();
 const ways = [];
-// keep only nodes inside bbox and outside the city's exclude boxes (sea strips the bbox covers)
+// keep only nodes inside bbox
 const inBox = ([la, ln], [a, b, c, d]) => la >= a && la <= b && ln >= c && ln <= d;
 for (const el of elements) {
   if (el.type === 'node') {
     const p = [el.lat, el.lon];
-    if (inBox(p, city.bbox) && !(city.exclude ?? []).some((x) => inBox(p, x))) pos.set(el.id, p);
+    if (inBox(p, city.bbox)) pos.set(el.id, p);
   }
   else if (el.type === 'way') ways.push(el.nodes);
 }

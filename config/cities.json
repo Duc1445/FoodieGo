@@ -1,4 +1,4 @@
 [
-  {"id":"danang","name":"Da Nang","enabled":true,"bbox":[15.975,16.125,108.12,108.26],"center":[16.0544,108.2022],"exclude":[[15.9,16.1,108.255,108.3]],"baseFareVnd":15000,"baseKm":2,"perKmVnd":5000,"surgeThresholdRatio":1.5,"surgeMax":2.5,"searchRadiiKm":[2,5,8],"offerTimeoutSec":15,"searchTimeoutSec":120},
+  {"id":"danang","name":"Da Nang","enabled":true,"bbox":[15.975,16.125,108.12,108.26],"center":[16.0544,108.2022],"baseFareVnd":15000,"baseKm":2,"perKmVnd":5000,"surgeThresholdRatio":1.5,"surgeMax":2.5,"searchRadiiKm":[2,5,8],"offerTimeoutSec":15,"searchTimeoutSec":120},
   {"id":"hue","name":"Hue","enabled":false,"bbox":[16.41,16.51,107.53,107.64],"center":[16.4637,107.5909],"baseFareVnd":14000,"baseKm":2,"perKmVnd":5000,"surgeThresholdRatio":1.5,"surgeMax":2.5,"searchRadiiKm":[2,5,8],"offerTimeoutSec":15,"searchTimeoutSec":120}
 ]

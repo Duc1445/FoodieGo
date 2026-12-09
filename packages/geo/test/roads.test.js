@@ -27,10 +27,28 @@ test('route Dragon Bridge -> Han Market', () => {
   for (const p of r.polyline) assert.ok(set.has(p.join(',')));
 });
 
-test('randomNode never in the sea', () => {
-  for (let i = 0; i < 200; i++) {
-    const [la, ln] = g.node(g.randomNode());
-    assert.ok(la >= minLat && la <= maxLat && ln >= minLng && ln <= maxLng);
-    assert.ok(!(ln > 108.255 && la < 16.1));
+test('every node has degree >= 1', () => {
+  for (let i = 0; i < g.size; i++) assert.ok(g.adj[i].length >= 1);
+});
+
+test('following routes from randomNode stays on graph edges', () => {
+  const idx = new Map();
+  for (let i = 0; i < g.size; i++) idx.set(g.node(i).join(','), i);
+  let steps = 0;
+  while (steps < 200) {
+    const r = g.route(g.node(g.randomNode()), g.node(g.randomNode()));
+    if (!r) continue;
+    let prev = null;
+    for (const p of r.polyline) {
+      const n = idx.get(p.join(','));
+      assert.notEqual(n, undefined, 'point is a graph node');
+      if (prev !== null)
+        assert.ok(
+          g.adj[prev].some(([v]) => v === n),
+          'consecutive points share an edge',
+        );
+      prev = n;
+      steps++;
+    }
   }
 });

@@ -5,5 +5,5 @@
   "type": "module",
   "main": "src/index.js",
   "exports": { ".": "./src/index.js", "./*": "./src/*.js" },
-  "scripts": { "test": "node --test test/" }
+  "scripts": { "test": "node --test" }
 }

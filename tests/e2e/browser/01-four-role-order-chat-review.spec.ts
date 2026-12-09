@@ -103,9 +103,7 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await sendChatMessageUI(driverPage, drvMsg);
 
       // Driver transitions ASSIGNED -> PICKED_UP
-      const pickupBtn = driverPage
-        .getByRole('button', { name: /PICKED[_\s]UP|Pick Up/i })
-        .first();
+      const pickupBtn = driverPage.getByTestId('driver-pickup-button');
       await pickupBtn.click();
       await expect(driverPage.getByText(/PICKED_UP|Picked Up/i).first()).toBeVisible({ timeout: 15_000 });
 
@@ -121,9 +119,7 @@ test.describe('T4-W01 & T3-P11: 4-Role Order Lifecycle, 7-State UI, Chat & Revie
       await sendChatMessageUI(adminPage, adminMsg);
 
       // Driver transitions PICKED_UP -> DELIVERED
-      const deliverBtn = driverPage
-        .getByRole('button', { name: /DELIVERED|Mark Delivered/i })
-        .first();
+      const deliverBtn = driverPage.getByTestId('driver-deliver-button');
       await deliverBtn.click();
       await expect(driverPage.getByText(/DELIVERED|Delivered/i).first()).toBeVisible({ timeout: 15_000 });
 

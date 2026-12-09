@@ -244,6 +244,8 @@ export async function apiOrderPickup(orderId: string): Promise<{ lat: number; ln
 
 /** Driver goes online and pings once at the point (the location API is the only way to be seen by dispatch). */
 export async function apiDriverOnlineAt(driverToken: string, lat: number, lng: number): Promise<void> {
+  // offline -> online resets the server's speed baseline (a driver reappearing across town is not a GPS teleport)
+  await postJson(driverToken, '/api/v1/location/offline');
   const on = await postJson(driverToken, '/api/v1/location/online');
   if (!on.ok) throw new Error(`location/online: ${on.status}`);
   const p = await postJson(driverToken, '/api/v1/location/ping', { lat, lng, recordedAtMs: Date.now() });

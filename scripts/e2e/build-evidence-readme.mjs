@@ -37,5 +37,7 @@ for (const f of flows) {
   details.push(`## ${f}\n\n${r.title ?? ''}\n\nResult: **${r.status}**\n${r.error ? `\n\`\`\`\n${r.error}\n\`\`\`\n` : ''}\n${fs.existsSync(path.join(dir, f, 'NOTES.md')) ? fs.readFileSync(path.join(dir, f, 'NOTES.md'), 'utf8') + '\n' : ''}${shots.map((s) => `- [${s}](${rel(f, s)})`).join('\n')}\n`);
 }
 md += `\nOpen the Playwright HTML report: \`playwright-report/index.html\`. Trace files open with \`npx playwright show-trace <trace.zip>\`.\n\n` + details.join('\n');
-fs.writeFileSync(path.join(dir, 'INDEX.md'), md);
-console.log(`wrote ${path.join(dir, 'INDEX.md')} for ${flows.length} flows`);
+const notes = fs.readFileSync(path.join(root, 'scripts/e2e/evidence-notes.md'), 'utf8');
+md = md.replace('\n## ' + flows[0], '\n' + notes + '\n## ' + flows[0]);
+fs.writeFileSync(path.join(dir, 'README.md'), md);
+console.log(`wrote ${path.join(dir, 'README.md')} for ${flows.length} flows`);

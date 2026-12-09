@@ -69,3 +69,14 @@ test('worker: offers to a driver, parks when nobody, fails after 120 s', async (
   assert.equal(e.calls.find((c) => c[0] === 'fail')[2].reason, 'NO_DRIVER');
   assert.equal(await e.queue.exists('o2'), false);
 });
+
+test('worker: a job without a city is failed (fenced) instead of silently dropped', async () => {
+  const e = await makeEnv();
+  await e.queue.enqueue('legacy', e.job('legacy', { cityId: null }), T0);
+  await e.worker.tick(T0);
+  const fail = e.calls.find((c) => c[0] === 'fail');
+  assert.equal(fail[1], 'legacy');
+  assert.equal(fail[2].reason, 'NO_CITY');
+  assert.ok(fail[2].fencingToken);
+  assert.equal(await e.queue.exists('legacy'), false);
+});

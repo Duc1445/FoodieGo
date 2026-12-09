@@ -152,10 +152,10 @@ export function createOffers({
     },
 
     /** 120 s without a driver */
-    async failNoDriver(job) {
+    async failNoDriver(job, reason = 'NO_DRIVER') {
       const fencingToken = await nextToken();
       try {
-        await order.fail(job.orderId, { reason: 'NO_DRIVER', fencingToken });
+        await order.fail(job.orderId, { reason, fencingToken });
       } catch (err) {
         if (err.status !== 409) throw err; // 409: already moved on, drop the job anyway
       }

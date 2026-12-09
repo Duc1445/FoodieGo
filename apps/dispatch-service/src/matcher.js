@@ -59,7 +59,10 @@ export function createMatcher({
 export function createWorker({ queue, matcher, offers, instance, limit = 6, retryMs = 2000 }) {
   async function processJob(orderId, now) {
     const job = await queue.getJob(orderId);
-    if (!job || !job.cityId) return queue.remove(orderId); // orphan
+    if (!job) return queue.remove(orderId); // already gone
+    // A job with no city can never be matched: fail the (fenced) order instead of dropping it silently,
+    // otherwise it stays SEARCHING_DRIVER in the DB and reconcile re-enqueues it on every restart.
+    if (!job.cityId) return offers.failNoDriver(job, 'NO_CITY');
     if (await offers.hasOffer(orderId)) return queue.extend(orderId, now); // waiting on a driver
     const limitMs = (matcher.cities.get(job.cityId)?.searchTimeoutSec ?? 120) * 1000;
     if (now - job.startedAtMs >= limitMs) return offers.failNoDriver(job);

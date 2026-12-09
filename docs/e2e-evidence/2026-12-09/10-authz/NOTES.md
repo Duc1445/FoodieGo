@@ -1,0 +1,14 @@
+- 401 No token: GET /orders
+- 401 Garbage token: GET /orders
+- 403 Customer: admin demo bots
+- 403 Driver: admin live snapshot
+- 403 Customer: go online as a driver
+- 403 Other customer: read someone else's delivery (PII)
+- 403 Other driver: read the delivery of another driver
+- 403 Other driver: mark someone else's order PICKED_UP
+- 403 Customer: driver-status on a ride
+- 403 Other customer: cancel someone else's order
+- 403 Customer: resolve stuck order (admin only)
+- 404 Internal API from the public gateway
+- 200 OK control: assigned driver reads own delivery
+- 200 OK control: admin reads the live snapshot

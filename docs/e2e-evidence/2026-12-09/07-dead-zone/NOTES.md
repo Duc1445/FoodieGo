@@ -1,0 +1,2 @@
+- order status during silence: PICKED_UP
+- offline replay batch status: 202

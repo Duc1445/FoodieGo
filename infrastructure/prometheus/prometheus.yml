@@ -1,5 +1,5 @@
 global:
-  scrape_interval: 15s
+  scrape_interval: 5s
   evaluation_interval: 15s
 
 scrape_configs:
@@ -35,4 +35,22 @@ scrape_configs:
   - job_name: 'payment-service'
     static_configs:
       - targets: ['payment-service:3005']
+    metrics_path: '/metrics'
+
+  - job_name: 'location-service'
+    static_configs:
+      - targets: ['location-service:3007']
+    metrics_path: '/metrics'
+
+  - job_name: 'dispatch'
+    static_configs:
+      - targets: ['dispatch-1:3008']
+        labels: { instance: 'dispatch-1' }
+      - targets: ['dispatch-2:3008']
+        labels: { instance: 'dispatch-2' }
+    metrics_path: '/metrics'
+
+  - job_name: 'realtime-gateway'
+    static_configs:
+      - targets: ['realtime-gateway:3009']
     metrics_path: '/metrics'

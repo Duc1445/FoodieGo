@@ -45,7 +45,12 @@ export function useRealtime({ city, orderId, onMessage }: Options): { connected:
       ws = new WebSocket(url, ['bearer', token]);
       ws.onopen = () => { attempt = 0; setConnected(true); };
       ws.onmessage = (e) => {
-        try { handler.current(JSON.parse(e.data as string) as RealtimeMessage); } catch { /* ignore malformed frame */ }
+        try {
+          const msg = JSON.parse(e.data as string) as RealtimeMessage;
+          // The gateway coalesces admin traffic into {type:'batch', items:[...]} frames.
+          if (msg.type === 'batch') msg.items.forEach((item) => handler.current(item));
+          else handler.current(msg);
+        } catch { /* ignore malformed frame */ }
       };
       ws.onclose = (e) => {
         setConnected(false);

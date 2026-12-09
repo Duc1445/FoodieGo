@@ -33,6 +33,10 @@ export interface DispatcherStatus extends Base {
   type: 'DispatcherStatus'; instances: Record<string, boolean>;
 }
 
+export interface BatchFrame {
+  type: 'batch'; items: Exclude<RealtimeMessage, BatchFrame>[];
+}
+
 export type RealtimeMessage =
-  | LocationUpdated | OrderStatusChanged | SurgeUpdated | DriverConnectionLost | OrderStuck
+  | BatchFrame | LocationUpdated | OrderStatusChanged | SurgeUpdated | DriverConnectionLost | OrderStuck
   | DispatchOffer | OfferRevoked | DriverLocation | DispatcherStatus;

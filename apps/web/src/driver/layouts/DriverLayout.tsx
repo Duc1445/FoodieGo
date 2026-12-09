@@ -2,6 +2,10 @@ import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { Button } from '@foodiego/ui';
+import { useDriverGps } from '../hooks/useDriverGps';
+import { useDriverStore } from '../stores/useDriverStore';
+import { getMyLocation } from '../../shared/services/live.api';
+import { useEffect } from 'react';
 import { OfferModal } from '../components/OfferModal';
 import { Truck, ClipboardList, Settings, LogOut, History, DollarSign } from 'lucide-react';
 
@@ -10,6 +14,15 @@ export function DriverLayout() {
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
   const location = useLocation();
+  const online = useDriverStore((s) => s.online);
+  const driving = useDriverStore((s) => s.driving);
+  const setOnline = useDriverStore((s) => s.setOnline);
+
+  // Restore online state after a reload on any driver page, and keep GPS alive while navigating.
+  useEffect(() => {
+    getMyLocation().then((me) => setOnline(me?.online === '1')).catch(() => {});
+  }, [setOnline]);
+  useDriverGps(online && !driving);
 
   const handleLogout = () => {
     logout('driver');

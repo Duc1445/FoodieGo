@@ -58,4 +58,17 @@ describe('useRealtime', () => {
     expect(u.searchParams.get('city')).toBe('danang');
     expect(u.searchParams.get('orderId')).toBe('o1');
   });
+
+  it('unwraps a batch frame and delivers each item to onMessage', () => {
+    const got: unknown[] = [];
+    renderHook(() => useRealtime({ city: 'danang', onMessage: (m) => got.push(m) }));
+    const items = [
+      { type: 'LocationUpdated', ts: 1, driverId: 'd1', lat: 1, lng: 2 },
+      { type: 'LocationUpdated', ts: 2, driverId: 'd2', lat: 3, lng: 4 },
+    ];
+    act(() => FakeWS.instances[0].onmessage?.({ data: JSON.stringify({ type: 'batch', items }) }));
+    expect(got).toEqual(items);
+    act(() => FakeWS.instances[0].onmessage?.({ data: JSON.stringify({ type: 'SurgeUpdated', ts: 3 }) }));
+    expect(got).toHaveLength(3);
+  });
 });

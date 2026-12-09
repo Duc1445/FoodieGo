@@ -3,17 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { DeliveryAPI, DRIVER_DELIVERIES_QUERY_KEY } from '../../shared/services/delivery.api';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { Truck, CheckCircle, DollarSign } from 'lucide-react';
-import { useState } from 'react';
 import { OnlineToggle } from '../components/OnlineToggle';
 import { TestDrivePanel } from '../components/TestDrivePanel';
-import { useDriverGps } from '../hooks/useDriverGps';
+import { useDriverStore } from '../stores/useDriverStore';
 import { formatVnd } from '../../shared/constants/pricing';
 
 export function DriverDashboardPage() {
   const user = useAuthStore((state) => state.getUser('driver'));
-  const [online, setOnline] = useState(false);
-  const [driving, setDriving] = useState(false);
-  useDriverGps(online && !driving);
+  const online = useDriverStore((s) => s.online);
+  const setOnline = useDriverStore((s) => s.setOnline);
+  const setDriving = useDriverStore((s) => s.setDriving);
 
   // Fetch all deliveries for this driver to calculate stats
   const { data: stats, isLoading: isLoadingStats } = useQuery({

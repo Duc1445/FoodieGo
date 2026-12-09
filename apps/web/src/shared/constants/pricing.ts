@@ -19,3 +19,7 @@ export const calculateTotal = (subtotal: number, deliveryFee: number): number =>
 export const formatVnd = (value: number): string => {
   return `${Math.round(value).toLocaleString('en-US')} VND`;
 };
+
+/** `26000` -> `26.000đ` (vi-VN grouping, independent of ICU data). */
+export const formatDong = (value: number): string =>
+  `${String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;

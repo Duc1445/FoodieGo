@@ -1,16 +1,20 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '@foodiego/ui';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCartStore } from '../../shared/stores/useCartStore';
 import { CheckoutAPI } from '../../shared/services/checkout.api';
-import { calculateDeliveryFee, calculateTotal, formatVnd } from '../../shared/constants/pricing';
+import { calculateDeliveryFee, calculateTotal, formatVnd, formatDong } from '../../shared/constants/pricing';
 
 import { AddressSelector } from '../components/checkout/AddressSelector';
 import { VoucherSelector } from '../components/VoucherSelector';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { AuthAPI } from '../../shared/services/auth.api';
+import { getDeliveryQuote } from '../../shared/services/live.api';
+import { LatLngPicker, type LatLngValue } from '../../shared/components/LatLngPicker';
+import type { Coords } from '../components/checkout/AddressForm';
 import type { ValidationResult } from '../../shared/services/promotion.api';
 
 const PAYMENT_METHODS = {
@@ -27,13 +31,14 @@ interface CheckoutFormData {
   phone: string;
   notes: string;
   paymentMethod: PaymentMethodType;
+  coords?: Coords;
 }
 
 export function CheckoutPage() {
   const navigate = useNavigate();
   const { items, summary, version, actions, restaurant } = useCartStore();
   const { totalPrice: subtotal } = summary;
-  const deliveryFee = calculateDeliveryFee(subtotal);
+  const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState<CheckoutFormData>({
     addressId: null,
@@ -42,9 +47,34 @@ export function CheckoutPage() {
     notes: '',
     paymentMethod: PAYMENT_METHODS.CASH,
   });
+  const [pickingOnMap, setPickingOnMap] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState<ValidationResult | undefined>();
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Distance-based fee from the server; falls back to the flat fee until an address with coordinates is chosen.
+  const hasCoords = !!formData.addressId && !!formData.coords;
+  const { data: deliveryQuote } = useQuery({
+    queryKey: ['delivery-quote', formData.addressId, formData.coords?.latitude, formData.coords?.longitude],
+    queryFn: () => getDeliveryQuote(formData.addressId!),
+    enabled: hasCoords,
+    retry: false,
+  });
+  const deliveryFee = deliveryQuote?.deliveryFee ?? calculateDeliveryFee(subtotal);
+
+  const saveCoords = async (v: LatLngValue) => {
+    const { id: userId } = useAuthStore.getState().getUser('customer') || {};
+    if (!userId || !formData.addressId) return;
+    const coords = { latitude: v.lat, longitude: v.lng };
+    try {
+      await AuthAPI.updateAddress(userId, formData.addressId, coords);
+      setFormData(prev => ({ ...prev, coords }));
+      setPickingOnMap(false);
+      queryClient.invalidateQueries({ queryKey: ['addresses'] });
+    } catch {
+      setError('Không lưu được vị trí, vui lòng thử lại.');
+    }
+  };
 
   // Calculate discount from applied voucher
   const discountAmount = appliedVoucher?.valid ? appliedVoucher.discountAmount || 0 : 0;
@@ -91,7 +121,8 @@ export function CheckoutPage() {
           const newAddress = await AuthAPI.addAddress(userId, {
             address: formData.deliveryAddress,
             phone: formData.phone,
-            isDefault: false
+            isDefault: false,
+            ...(formData.coords ?? {}),
           });
           finalAddressId = newAddress.id;
         }
@@ -170,8 +201,17 @@ export function CheckoutPage() {
                 <AddressSelector 
                   selectedId={formData.addressId}
                   onSelect={(id) => setFormData(prev => ({ ...prev, addressId: id }))}
-                  onAddressData={(address, phone) => setFormData(prev => ({ ...prev, deliveryAddress: address, phone }))}
+                  onAddressData={(address, phone, coords) => setFormData(prev => ({ ...prev, deliveryAddress: address, phone, coords }))}
                 />
+                {formData.addressId && !formData.coords && (
+                  pickingOnMap ? (
+                    <div className="mt-3"><LatLngPicker value={null} onChange={saveCoords} /></div>
+                  ) : (
+                    <Button type="button" variant="outline" className="mt-3" onClick={() => setPickingOnMap(true)}>
+                      Chọn vị trí trên bản đồ
+                    </Button>
+                  )
+                )}
               </div>
 
               <div>
@@ -257,8 +297,15 @@ export function CheckoutPage() {
                 </div>
               )}
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Delivery</span>
-                <span>{formatVnd(deliveryFee)}</span>
+                <span className="text-muted-foreground">
+                  Delivery{deliveryQuote ? ` (${(deliveryQuote.distanceM / 1000).toFixed(1).replace('.', ',')} km)` : ''}
+                  {deliveryQuote && deliveryQuote.surgeMultiplier > 1 && (
+                    <span data-testid="delivery-surge" className="ml-2 text-xs font-bold rounded bg-orange-100 text-orange-700 px-1.5 py-0.5">
+                      ⚡×{String(deliveryQuote.surgeMultiplier).replace('.', ',')}
+                    </span>
+                  )}
+                </span>
+                <span data-testid="delivery-fee">{deliveryQuote ? formatDong(deliveryFee) : formatVnd(deliveryFee)}</span>
               </div>
             </div>
             <div className="flex justify-between font-bold text-lg">

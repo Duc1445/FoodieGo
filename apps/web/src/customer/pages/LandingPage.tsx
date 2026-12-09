@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { useLocationStore } from '../../shared/stores/useLocationStore';
 import { RestaurantAPI } from '../../shared/services/restaurant.api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, RestaurantCardSkeleton, Button } from '@foodiego/ui';
-import { AlertCircle, RefreshCw, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { AlertCircle, RefreshCw, Search, ChevronLeft, ChevronRight, X, Bike } from 'lucide-react';
 import { Image } from '../../shared/components/Image';
 import { formatVnd } from '../../shared/constants/pricing';
 
@@ -97,6 +97,9 @@ export function LandingPage() {
       <section className="mb-12 text-center">
         <h1 className="text-5xl font-extrabold tracking-tight mb-4">Craving something delicious?</h1>
         <p className="text-xl text-muted-foreground mb-8">Get your favorite food delivered in minutes.</p>
+        <Link to="/ride" data-testid="book-ride-link" className="inline-flex items-center gap-2 mb-8 px-6 py-3 rounded-full bg-primary text-primary-foreground font-semibold hover:opacity-90">
+          <Bike className="w-5 h-5" /> Đặt xe
+        </Link>
         
         <div className="max-w-2xl mx-auto relative">
           <div className="relative flex items-center w-full">

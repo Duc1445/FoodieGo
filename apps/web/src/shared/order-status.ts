@@ -27,7 +27,15 @@ export const canCustomerCancel = (status: string, merchantAcceptedAt?: string | 
   status === OrderStatus.CREATED && !merchantAcceptedAt;
 
 /** Customer-facing (Vietnamese) status label. */
-export function customerStatusLabel(status: string, paymentStatus?: string | null): string {
+export function customerStatusLabel(status: string, paymentStatus?: string | null, serviceType?: string | null): string {
+  if (serviceType === 'RIDE') {
+    switch (status) {
+      case OrderStatus.SEARCHING_DRIVER: return 'Đang tìm tài xế';
+      case OrderStatus.ASSIGNED: return 'Tài xế đang tới';
+      case OrderStatus.PICKED_UP: return 'Đang chở bạn';
+      case OrderStatus.DELIVERED: return 'Đã tới nơi';
+    }
+  }
   switch (status) {
     case OrderStatus.CREATED:
       return paymentStatus && !PAYMENT_OK.includes(paymentStatus.toUpperCase()) ? 'Đang thanh toán' : 'Chờ nhà hàng xác nhận';

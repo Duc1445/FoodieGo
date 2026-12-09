@@ -47,6 +47,8 @@ export interface Address {
   phone: string;
   isDefault: boolean;
   isActive: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export const AuthAPI = {

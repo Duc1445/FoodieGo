@@ -2,13 +2,16 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../../shared/stores/useAuthStore';
 import { AuthAPI } from '../../../shared/services/auth.api';
-import { AddressForm } from './AddressForm';
+import { AddressForm, type Coords } from './AddressForm';
 
 interface AddressSelectorProps {
   selectedId: string | null;
   onSelect: (addressId: string) => void;
-  onAddressData: (address: string, phone: string) => void;
+  onAddressData: (address: string, phone: string, coords?: Coords) => void;
 }
+
+const coordsOf = (a: { latitude?: number | null; longitude?: number | null }): Coords | undefined =>
+  a.latitude != null && a.longitude != null ? { latitude: a.latitude, longitude: a.longitude } : undefined;
 
 export function AddressSelector({ selectedId, onSelect, onAddressData }: AddressSelectorProps) {
   const user = useAuthStore((state) => state.getUser('customer'));
@@ -25,7 +28,7 @@ export function AddressSelector({ selectedId, onSelect, onAddressData }: Address
     if (addresses.length > 0 && !selectedId && !isAdding) {
       const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
       onSelect(defaultAddr.id);
-      onAddressData(defaultAddr.address, defaultAddr.phone);
+      onAddressData(defaultAddr.address, defaultAddr.phone, coordsOf(defaultAddr));
     }
   }, [addresses, selectedId, isAdding, onSelect, onAddressData]);
 
@@ -44,8 +47,8 @@ export function AddressSelector({ selectedId, onSelect, onAddressData }: Address
           </button>
         )}
         <AddressForm 
-          onChange={(addr, phone) => {
-            onAddressData(addr, phone);
+          onChange={(addr, phone, coords) => {
+            onAddressData(addr, phone, coords);
             onSelect(''); // Clear selected ID since this is a manual entry
           }} 
         />
@@ -70,7 +73,7 @@ export function AddressSelector({ selectedId, onSelect, onAddressData }: Address
               checked={selectedId === addr.id}
               onChange={() => {
                 onSelect(addr.id);
-                onAddressData(addr.address, addr.phone);
+                onAddressData(addr.address, addr.phone, coordsOf(addr));
               }}
               className="mt-1 w-4 h-4 text-primary"
             />

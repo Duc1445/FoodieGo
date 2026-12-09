@@ -11,8 +11,11 @@ import { ReviewForm } from '../components/ReviewForm';
 import { OrderStatus } from '@foodiego/platform-sdk/src/order-status';
 import { useState } from 'react';
 import { OrderChat } from '../../shared/components/OrderChat';
-import { getStatusColor, canCustomerCancel, customerStatusLabel } from '../../shared/order-status';
-import { useMutation } from '@tanstack/react-query';
+import { getStatusColor, canCustomerCancel, customerStatusLabel, isTerminalStatus } from '../../shared/order-status';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { LiveMap } from '../../shared/components/LiveMap';
+import { useRealtime } from '../../shared/realtime/useRealtime';
+import { formatDong } from '../../shared/constants/pricing';
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +23,17 @@ export function OrderDetailPage() {
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [driverPos, setDriverPos] = useState<[number, number] | null>(null);
+  const queryClient = useQueryClient();
+
+  // Live tracking over WebSocket; while the socket is down we fall back to polling every 5 s.
+  const { connected } = useRealtime({
+    orderId: id,
+    onMessage: (m) => {
+      if (m.type === 'DriverLocation') setDriverPos([m.lat, m.lng]);
+      else if (m.type === 'OrderStatusChanged') queryClient.invalidateQueries({ queryKey: ['order', id] });
+    },
+  });
 
   const {
     data: order,
@@ -33,7 +47,7 @@ export function OrderDetailPage() {
     queryFn: () => OrderAPI.getOrderDetail(id!),
     enabled: !!id,
     retry: false,
-    refetchInterval: 5000,
+    refetchInterval: connected ? false : 5000,
   });
 
   const { data: restaurant, isLoading: isLoadingRestaurant } = useQuery({
@@ -59,6 +73,7 @@ export function OrderDetailPage() {
   });
 
   const isLoading = isLoadingOrder || isLoadingRestaurant;
+  const isRide = order?.serviceType === 'RIDE';
 
   // Handle errors
   if (isOrderError) {
@@ -175,7 +190,7 @@ export function OrderDetailPage() {
         <div data-testid="cancel-error" role="alert" className="text-sm rounded border border-red-300 bg-red-50 text-red-700 p-2">{cancelError}</div>
       )}
       <div data-testid="order-status-label" className="text-sm text-muted-foreground">
-        {customerStatusLabel(order.status, order.paymentStatus)}
+        {customerStatusLabel(order.status, order.paymentStatus, order.serviceType)}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -205,13 +220,35 @@ export function OrderDetailPage() {
             </CardHeader>
           </Card>
 
+          {order.pickup && order.dropoff && !isTerminalStatus(order.status) && (
+            <Card data-testid="order-live-map">
+              <CardHeader><CardTitle>{isRide ? 'Chuyến đi của bạn' : 'Theo dõi đơn hàng'}</CardTitle></CardHeader>
+              <CardContent>
+                <LiveMap
+                  center={driverPos ?? [order.pickup.lat, order.pickup.lng]}
+                  height={300}
+                  markers={[
+                    { id: 'pickup', ...order.pickup, kind: isRide ? 'pickup' : 'restaurant' },
+                    { id: 'dropoff', ...order.dropoff, kind: 'dropoff' },
+                  ]}
+                  drivers={driverPos ? [{ id: order.driverId ?? 'driver', lat: driverPos[0], lng: driverPos[1], status: 'BUSY' }] : []}
+                />
+                {isRide && order.distanceM != null && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    {(order.distanceM / 1000).toFixed(1).replace('.', ',')} km · {formatDong(order.total)} · tiền mặt
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Order Items Section */}
           <Card>
             <CardHeader>
               <CardTitle>Order Items</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {order.items.map((item) => (
+              {(order.items ?? []).map((item) => (
                 <div key={item.id} className="flex justify-between items-center py-2 border-b last:border-0 border-border">
                   <div className="flex items-center space-x-3">
                     <div className="font-medium">{item.itemName}</div>
@@ -277,7 +314,7 @@ export function OrderDetailPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Star className="w-5 h-5 text-yellow-500" />
-                  Rate Your Experience
+                  {isRide ? 'Đánh giá tài xế' : 'Rate Your Experience'}
                 </CardTitle>
               </CardHeader>
               <CardContent>

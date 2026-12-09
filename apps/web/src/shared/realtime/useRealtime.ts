@@ -30,9 +30,10 @@ export function useRealtime({ city, orderId, onMessage }: Options): { connected:
     if (!token) return;
 
     const base = import.meta.env.VITE_REALTIME_URL ?? 'ws://localhost:3009';
-    const qs = new URLSearchParams({ token });
+    const qs = new URLSearchParams();
     if (city) qs.set('city', city);
     if (orderId) qs.set('orderId', orderId);
+    // Token travels in Sec-WebSocket-Protocol (['bearer', token]), never in the URL.
     const url = `${base}/ws?${qs}`;
 
     let ws: WebSocket | undefined;
@@ -41,7 +42,7 @@ export function useRealtime({ city, orderId, onMessage }: Options): { connected:
     let stopped = false;
 
     const connect = () => {
-      ws = new WebSocket(url);
+      ws = new WebSocket(url, ['bearer', token]);
       ws.onopen = () => { attempt = 0; setConnected(true); };
       ws.onmessage = (e) => {
         try { handler.current(JSON.parse(e.data as string) as RealtimeMessage); } catch { /* ignore malformed frame */ }

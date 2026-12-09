@@ -10,7 +10,8 @@ class FakeWS {
   onmessage: ((e: { data: string }) => void) | null = null;
   closed = false;
   url: string;
-  constructor(url: string) { this.url = url; FakeWS.instances.push(this); }
+  protocols?: string[];
+  constructor(url: string, protocols?: string[]) { this.url = url; this.protocols = protocols; FakeWS.instances.push(this); }
   close() { this.closed = true; this.onclose?.({ code: 1000 }); }
   drop() { this.onclose?.({ code: 1006 }); }
 }
@@ -48,11 +49,12 @@ describe('useRealtime', () => {
     expect(FakeWS.instances).toHaveLength(1);
   });
 
-  it('puts token and city / orderId in the URL', () => {
+  it('sends token as subprotocol, city / orderId in the URL', () => {
     renderHook(() => useRealtime({ city: 'danang', orderId: 'o1', onMessage: () => {} }));
     const u = new URL(FakeWS.instances[0].url);
     expect(u.pathname).toBe('/ws');
-    expect(u.searchParams.get('token')).toBe('tok-admin');
+    expect(u.searchParams.has('token')).toBe(false);
+    expect(FakeWS.instances[0].protocols).toEqual(['bearer', 'tok-admin']);
     expect(u.searchParams.get('city')).toBe('danang');
     expect(u.searchParams.get('orderId')).toBe('o1');
   });

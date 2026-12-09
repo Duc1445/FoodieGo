@@ -1,3 +1,4 @@
+// Realtime socket: ws://host:3009/ws?city=..&orderId=.. ; the JWT is sent as subprotocols ['bearer', token], not in the URL.
 export interface LatLng { lat: number; lng: number }
 export type ServiceType = 'FOOD' | 'RIDE';
 export type DriverLiveStatus = 'AVAILABLE' | 'BUSY' | 'OFFLINE';

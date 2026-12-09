@@ -506,15 +506,12 @@ for (let i = 1; i <= numOrders; i++) {
 
   // Distribute statuses logically
   // Orders 1-10 are CREATED
-  // Orders 11-20 are SEARCHING_DRIVER (delivery waiting, no driver)
-  // Orders 21-40 are ASSIGNED (delivery accepted)
-  // Orders 41-60 are PICKED_UP (delivery delivering)
-  // Orders 61-100 are DELIVERED
+  // Orders 11-100 are terminal: legacy rows have no city, pickup or driver position, so an in-flight
+  // status (SEARCHING_DRIVER / ASSIGNED / PICKED_UP) would sit in the DB forever with nothing to drive it.
+  // Orders 11-40 alternate CANCELLED / DELIVERED, orders 41-100 are DELIVERED.
   let status = 'DELIVERED';
   if (i <= 10) status = 'CREATED';
-  else if (i <= 20) status = 'SEARCHING_DRIVER';
-  else if (i <= 40) status = 'ASSIGNED';
-  else if (i <= 60) status = 'PICKED_UP';
+  else if (i <= 40 && i % 2 === 1) status = 'CANCELLED';
 
   const orderId = generateId('7777', i);
   const restaurantId = generateId('4444', restaurantIdx);
@@ -554,7 +551,7 @@ for (let i = 1; i <= numOrders; i++) {
   });
 
   // Apply promotion to every 10th order
-  if (i % 10 === 0 && status !== 'CREATED') {
+  if (i % 10 === 0 && status !== 'CREATED' && status !== 'CANCELLED') {
     promoUsages.push({
       id: generateId('9900', i),
       promotion_id: promotions[0].id,
@@ -566,7 +563,7 @@ for (let i = 1; i <= numOrders; i++) {
   }
 
   // Payment
-  if (status !== 'CREATED') {
+  if (status !== 'CREATED' && status !== 'CANCELLED') {
     payments.push({
       id: generateId('8888', i),
       order_id: orderId,

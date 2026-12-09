@@ -4,69 +4,599 @@
     "user_id": "00000000-0000-4000-1111-000000000001",
     "address": "121 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000001",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.071562,
+    "longitude": 108.223895,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000002",
     "user_id": "00000000-0000-4000-1111-000000000002",
     "address": "122 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000002",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.07199,
+    "longitude": 108.224284,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000003",
     "user_id": "00000000-0000-4000-1111-000000000003",
     "address": "123 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000003",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.072286,
+    "longitude": 108.224874,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000004",
     "user_id": "00000000-0000-4000-1111-000000000004",
     "address": "124 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000004",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.072741,
+    "longitude": 108.224842,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000005",
     "user_id": "00000000-0000-4000-1111-000000000005",
     "address": "125 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000005",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.07307,
+    "longitude": 108.224782,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000006",
     "user_id": "00000000-0000-4000-1111-000000000006",
     "address": "126 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000006",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.07307,
+    "longitude": 108.224782,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000007",
     "user_id": "00000000-0000-4000-1111-000000000007",
     "address": "127 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000007",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.07307,
+    "longitude": 108.224782,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000008",
     "user_id": "00000000-0000-4000-1111-000000000008",
     "address": "128 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000008",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.07307,
+    "longitude": 108.224782,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000009",
     "user_id": "00000000-0000-4000-1111-000000000009",
     "address": "129 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000009",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.075647,
+    "longitude": 108.224277,
+    "city_id": "danang"
   },
   {
     "id": "00000000-0000-4000-111a-000000000010",
     "user_id": "00000000-0000-4000-1111-000000000010",
     "address": "1210 Bạch Đằng, Hải Châu, Đà Nẵng",
     "phone": "0900000010",
-    "is_default": true
+    "is_default": true,
+    "latitude": 16.075161,
+    "longitude": 108.228865,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000001",
+    "user_id": "00000000-0000-4000-1112-000000000001",
+    "address": "Sim address 1, danang",
+    "phone": "0930000001",
+    "is_default": true,
+    "latitude": 16.036082,
+    "longitude": 108.241654,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000002",
+    "user_id": "00000000-0000-4000-1112-000000000002",
+    "address": "Sim address 2, danang",
+    "phone": "0930000002",
+    "is_default": true,
+    "latitude": 16.099736,
+    "longitude": 108.253069,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000003",
+    "user_id": "00000000-0000-4000-1112-000000000003",
+    "address": "Sim address 3, danang",
+    "phone": "0930000003",
+    "is_default": true,
+    "latitude": 16.008664,
+    "longitude": 108.197221,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000004",
+    "user_id": "00000000-0000-4000-1112-000000000004",
+    "address": "Sim address 4, danang",
+    "phone": "0930000004",
+    "is_default": true,
+    "latitude": 16.055691,
+    "longitude": 108.213616,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000005",
+    "user_id": "00000000-0000-4000-1112-000000000005",
+    "address": "Sim address 5, hue",
+    "phone": "0930000005",
+    "is_default": true,
+    "latitude": 16.482763,
+    "longitude": 107.551765,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000006",
+    "user_id": "00000000-0000-4000-1112-000000000006",
+    "address": "Sim address 6, danang",
+    "phone": "0930000006",
+    "is_default": true,
+    "latitude": 16.09381,
+    "longitude": 108.231306,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000007",
+    "user_id": "00000000-0000-4000-1112-000000000007",
+    "address": "Sim address 7, danang",
+    "phone": "0930000007",
+    "is_default": true,
+    "latitude": 16.058338,
+    "longitude": 108.233981,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000008",
+    "user_id": "00000000-0000-4000-1112-000000000008",
+    "address": "Sim address 8, danang",
+    "phone": "0930000008",
+    "is_default": true,
+    "latitude": 16.061781,
+    "longitude": 108.209493,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000009",
+    "user_id": "00000000-0000-4000-1112-000000000009",
+    "address": "Sim address 9, danang",
+    "phone": "0930000009",
+    "is_default": true,
+    "latitude": 15.987153,
+    "longitude": 108.212302,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000010",
+    "user_id": "00000000-0000-4000-1112-000000000010",
+    "address": "Sim address 10, hue",
+    "phone": "0930000010",
+    "is_default": true,
+    "latitude": 16.413768,
+    "longitude": 107.617656,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000011",
+    "user_id": "00000000-0000-4000-1112-000000000011",
+    "address": "Sim address 11, danang",
+    "phone": "0930000011",
+    "is_default": true,
+    "latitude": 16.008612,
+    "longitude": 108.252323,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000012",
+    "user_id": "00000000-0000-4000-1112-000000000012",
+    "address": "Sim address 12, danang",
+    "phone": "0930000012",
+    "is_default": true,
+    "latitude": 16.036233,
+    "longitude": 108.187183,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000013",
+    "user_id": "00000000-0000-4000-1112-000000000013",
+    "address": "Sim address 13, danang",
+    "phone": "0930000013",
+    "is_default": true,
+    "latitude": 16.032256,
+    "longitude": 108.211029,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000014",
+    "user_id": "00000000-0000-4000-1112-000000000014",
+    "address": "Sim address 14, danang",
+    "phone": "0930000014",
+    "is_default": true,
+    "latitude": 15.983103,
+    "longitude": 108.257186,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000015",
+    "user_id": "00000000-0000-4000-1112-000000000015",
+    "address": "Sim address 15, hue",
+    "phone": "0930000015",
+    "is_default": true,
+    "latitude": 16.492803,
+    "longitude": 107.590418,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000016",
+    "user_id": "00000000-0000-4000-1112-000000000016",
+    "address": "Sim address 16, danang",
+    "phone": "0930000016",
+    "is_default": true,
+    "latitude": 15.996481,
+    "longitude": 108.23507,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000017",
+    "user_id": "00000000-0000-4000-1112-000000000017",
+    "address": "Sim address 17, danang",
+    "phone": "0930000017",
+    "is_default": true,
+    "latitude": 16.056845,
+    "longitude": 108.20837,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000018",
+    "user_id": "00000000-0000-4000-1112-000000000018",
+    "address": "Sim address 18, danang",
+    "phone": "0930000018",
+    "is_default": true,
+    "latitude": 16.042048,
+    "longitude": 108.178741,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000019",
+    "user_id": "00000000-0000-4000-1112-000000000019",
+    "address": "Sim address 19, danang",
+    "phone": "0930000019",
+    "is_default": true,
+    "latitude": 16.076855,
+    "longitude": 108.172826,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000020",
+    "user_id": "00000000-0000-4000-1112-000000000020",
+    "address": "Sim address 20, hue",
+    "phone": "0930000020",
+    "is_default": true,
+    "latitude": 16.485452,
+    "longitude": 107.628686,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000021",
+    "user_id": "00000000-0000-4000-1112-000000000021",
+    "address": "Sim address 21, danang",
+    "phone": "0930000021",
+    "is_default": true,
+    "latitude": 16.070383,
+    "longitude": 108.237995,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000022",
+    "user_id": "00000000-0000-4000-1112-000000000022",
+    "address": "Sim address 22, danang",
+    "phone": "0930000022",
+    "is_default": true,
+    "latitude": 15.99395,
+    "longitude": 108.210789,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000023",
+    "user_id": "00000000-0000-4000-1112-000000000023",
+    "address": "Sim address 23, danang",
+    "phone": "0930000023",
+    "is_default": true,
+    "latitude": 15.977745,
+    "longitude": 108.257624,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000024",
+    "user_id": "00000000-0000-4000-1112-000000000024",
+    "address": "Sim address 24, danang",
+    "phone": "0930000024",
+    "is_default": true,
+    "latitude": 16.015868,
+    "longitude": 108.254293,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000025",
+    "user_id": "00000000-0000-4000-1112-000000000025",
+    "address": "Sim address 25, hue",
+    "phone": "0930000025",
+    "is_default": true,
+    "latitude": 16.501688,
+    "longitude": 107.569045,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000026",
+    "user_id": "00000000-0000-4000-1112-000000000026",
+    "address": "Sim address 26, danang",
+    "phone": "0930000026",
+    "is_default": true,
+    "latitude": 16.050475,
+    "longitude": 108.216628,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000027",
+    "user_id": "00000000-0000-4000-1112-000000000027",
+    "address": "Sim address 27, danang",
+    "phone": "0930000027",
+    "is_default": true,
+    "latitude": 16.057188,
+    "longitude": 108.231401,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000028",
+    "user_id": "00000000-0000-4000-1112-000000000028",
+    "address": "Sim address 28, danang",
+    "phone": "0930000028",
+    "is_default": true,
+    "latitude": 15.998568,
+    "longitude": 108.215007,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000029",
+    "user_id": "00000000-0000-4000-1112-000000000029",
+    "address": "Sim address 29, danang",
+    "phone": "0930000029",
+    "is_default": true,
+    "latitude": 16.044204,
+    "longitude": 108.203349,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000030",
+    "user_id": "00000000-0000-4000-1112-000000000030",
+    "address": "Sim address 30, hue",
+    "phone": "0930000030",
+    "is_default": true,
+    "latitude": 16.479943,
+    "longitude": 107.600285,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000031",
+    "user_id": "00000000-0000-4000-1112-000000000031",
+    "address": "Sim address 31, danang",
+    "phone": "0930000031",
+    "is_default": true,
+    "latitude": 16.01944,
+    "longitude": 108.194439,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000032",
+    "user_id": "00000000-0000-4000-1112-000000000032",
+    "address": "Sim address 32, danang",
+    "phone": "0930000032",
+    "is_default": true,
+    "latitude": 15.985071,
+    "longitude": 108.239095,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000033",
+    "user_id": "00000000-0000-4000-1112-000000000033",
+    "address": "Sim address 33, danang",
+    "phone": "0930000033",
+    "is_default": true,
+    "latitude": 16.005405,
+    "longitude": 108.193883,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000034",
+    "user_id": "00000000-0000-4000-1112-000000000034",
+    "address": "Sim address 34, danang",
+    "phone": "0930000034",
+    "is_default": true,
+    "latitude": 16.007133,
+    "longitude": 108.255598,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000035",
+    "user_id": "00000000-0000-4000-1112-000000000035",
+    "address": "Sim address 35, hue",
+    "phone": "0930000035",
+    "is_default": true,
+    "latitude": 16.495768,
+    "longitude": 107.602235,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000036",
+    "user_id": "00000000-0000-4000-1112-000000000036",
+    "address": "Sim address 36, danang",
+    "phone": "0930000036",
+    "is_default": true,
+    "latitude": 16.092708,
+    "longitude": 108.232531,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000037",
+    "user_id": "00000000-0000-4000-1112-000000000037",
+    "address": "Sim address 37, danang",
+    "phone": "0930000037",
+    "is_default": true,
+    "latitude": 16.026476,
+    "longitude": 108.19099,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000038",
+    "user_id": "00000000-0000-4000-1112-000000000038",
+    "address": "Sim address 38, danang",
+    "phone": "0930000038",
+    "is_default": true,
+    "latitude": 16.052519,
+    "longitude": 108.180588,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000039",
+    "user_id": "00000000-0000-4000-1112-000000000039",
+    "address": "Sim address 39, danang",
+    "phone": "0930000039",
+    "is_default": true,
+    "latitude": 16.038261,
+    "longitude": 108.246577,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000040",
+    "user_id": "00000000-0000-4000-1112-000000000040",
+    "address": "Sim address 40, hue",
+    "phone": "0930000040",
+    "is_default": true,
+    "latitude": 16.466414,
+    "longitude": 107.551886,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000041",
+    "user_id": "00000000-0000-4000-1112-000000000041",
+    "address": "Sim address 41, danang",
+    "phone": "0930000041",
+    "is_default": true,
+    "latitude": 16.006182,
+    "longitude": 108.188604,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000042",
+    "user_id": "00000000-0000-4000-1112-000000000042",
+    "address": "Sim address 42, danang",
+    "phone": "0930000042",
+    "is_default": true,
+    "latitude": 16.01076,
+    "longitude": 108.198728,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000043",
+    "user_id": "00000000-0000-4000-1112-000000000043",
+    "address": "Sim address 43, danang",
+    "phone": "0930000043",
+    "is_default": true,
+    "latitude": 15.978551,
+    "longitude": 108.206341,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000044",
+    "user_id": "00000000-0000-4000-1112-000000000044",
+    "address": "Sim address 44, danang",
+    "phone": "0930000044",
+    "is_default": true,
+    "latitude": 16.073368,
+    "longitude": 108.161916,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000045",
+    "user_id": "00000000-0000-4000-1112-000000000045",
+    "address": "Sim address 45, hue",
+    "phone": "0930000045",
+    "is_default": true,
+    "latitude": 16.487437,
+    "longitude": 107.636346,
+    "city_id": "hue"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000046",
+    "user_id": "00000000-0000-4000-1112-000000000046",
+    "address": "Sim address 46, danang",
+    "phone": "0930000046",
+    "is_default": true,
+    "latitude": 16.035207,
+    "longitude": 108.180639,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000047",
+    "user_id": "00000000-0000-4000-1112-000000000047",
+    "address": "Sim address 47, danang",
+    "phone": "0930000047",
+    "is_default": true,
+    "latitude": 16.058736,
+    "longitude": 108.17601,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000048",
+    "user_id": "00000000-0000-4000-1112-000000000048",
+    "address": "Sim address 48, danang",
+    "phone": "0930000048",
+    "is_default": true,
+    "latitude": 16.055373,
+    "longitude": 108.163297,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000049",
+    "user_id": "00000000-0000-4000-1112-000000000049",
+    "address": "Sim address 49, danang",
+    "phone": "0930000049",
+    "is_default": true,
+    "latitude": 15.990661,
+    "longitude": 108.24404,
+    "city_id": "danang"
+  },
+  {
+    "id": "00000000-0000-4000-111b-000000000050",
+    "user_id": "00000000-0000-4000-1112-000000000050",
+    "address": "Sim address 50, hue",
+    "phone": "0930000050",
+    "is_default": true,
+    "latitude": 16.468572,
+    "longitude": 107.600522,
+    "city_id": "hue"
   }
 ]

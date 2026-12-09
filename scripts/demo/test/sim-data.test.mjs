@@ -59,3 +59,21 @@ test('legacy accounts keep fixed ids and drivers have vehicles', () => {
   assert.equal(d1.vehicle_type, 'motorbike');
   assert.equal(d1.approval_status, 'APPROVED');
 });
+
+test('legacy orders are never left in-flight (no city/pickup/driver to drive them)', () => {
+  const orders = load('orders.json');
+  const inflight = orders.filter((o) => ['SEARCHING_DRIVER', 'ASSIGNED', 'PICKED_UP'].includes(o.status));
+  assert.equal(inflight.length, 0);
+  const deliveries = load('deliveries.json');
+  assert.ok(deliveries.every((d) => d.status === 'delivered' && d.driver_id));
+});
+
+test('committed v1 json matches the sim accounts (bots exist in users.json, addresses carry coordinates)', () => {
+  const dir = path.join(here, '..', 'data', 'v1');
+  const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const sim = read('sim-accounts.json');
+  const emails = new Set(read('users.json').map((u) => u.email));
+  assert.ok(sim.drivers.every((d) => emails.has(d.email)), 'every sim driver is a seeded user');
+  assert.ok(sim.customers.every((c) => emails.has(c.email)), 'every sim customer is a seeded user');
+  assert.ok(read('addresses.json').some((a) => a.lat != null && a.city_id));
+});

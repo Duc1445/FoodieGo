@@ -328,5 +328,125 @@
     "price": 15000,
     "image": "https://picsum.photos/seed/food54/400/400",
     "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000061",
+    "restaurant_id": "00000000-0000-4000-4444-000000000007",
+    "category_id": "00000000-0000-4000-5555-000000000001",
+    "name": "Bún Bò Giò Heo",
+    "description": "Giò heo, chả cua",
+    "price": 55000,
+    "image": "https://picsum.photos/seed/food60/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000062",
+    "restaurant_id": "00000000-0000-4000-4444-000000000007",
+    "category_id": "00000000-0000-4000-5555-000000000001",
+    "name": "Bún Bò Tái",
+    "description": "Bò tái mềm",
+    "price": 50000,
+    "image": "https://picsum.photos/seed/food61/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000063",
+    "restaurant_id": "00000000-0000-4000-4444-000000000007",
+    "category_id": "00000000-0000-4000-5555-000000000002",
+    "name": "Nước Lọc",
+    "description": "Nước suối tinh khiết",
+    "price": 10000,
+    "image": "https://picsum.photos/seed/food62/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000071",
+    "restaurant_id": "00000000-0000-4000-4444-000000000008",
+    "category_id": "00000000-0000-4000-5555-000000000001",
+    "name": "Cơm Hến",
+    "description": "Cơm hến đặc biệt",
+    "price": 25000,
+    "image": "https://picsum.photos/seed/food70/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000072",
+    "restaurant_id": "00000000-0000-4000-4444-000000000008",
+    "category_id": "00000000-0000-4000-5555-000000000004",
+    "name": "Hến Xúc Bánh Tráng",
+    "description": "Hến xúc giòn",
+    "price": 20000,
+    "image": "https://picsum.photos/seed/food71/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000073",
+    "restaurant_id": "00000000-0000-4000-4444-000000000008",
+    "category_id": "00000000-0000-4000-5555-000000000002",
+    "name": "Trà Đá",
+    "description": "Trà đá mát lạnh",
+    "price": 5000,
+    "image": "https://picsum.photos/seed/food72/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000081",
+    "restaurant_id": "00000000-0000-4000-4444-000000000009",
+    "category_id": "00000000-0000-4000-5555-000000000001",
+    "name": "Bánh Khoái",
+    "description": "Bánh khoái tôm thịt",
+    "price": 35000,
+    "image": "https://picsum.photos/seed/food80/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000082",
+    "restaurant_id": "00000000-0000-4000-4444-000000000009",
+    "category_id": "00000000-0000-4000-5555-000000000001",
+    "name": "Nem Lụi Huế",
+    "description": "Nem lụi nướng",
+    "price": 40000,
+    "image": "https://picsum.photos/seed/food81/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000083",
+    "restaurant_id": "00000000-0000-4000-4444-000000000009",
+    "category_id": "00000000-0000-4000-5555-000000000002",
+    "name": "Nước Lọc",
+    "description": "Nước suối tinh khiết",
+    "price": 10000,
+    "image": "https://picsum.photos/seed/food82/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000091",
+    "restaurant_id": "00000000-0000-4000-4444-000000000010",
+    "category_id": "00000000-0000-4000-5555-000000000004",
+    "name": "Chè Bột Lọc",
+    "description": "Chè bột lọc heo quay",
+    "price": 20000,
+    "image": "https://picsum.photos/seed/food90/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000092",
+    "restaurant_id": "00000000-0000-4000-4444-000000000010",
+    "category_id": "00000000-0000-4000-5555-000000000004",
+    "name": "Chè Hạt Sen",
+    "description": "Chè hạt sen long nhãn",
+    "price": 25000,
+    "image": "https://picsum.photos/seed/food91/400/400",
+    "is_available": true
+  },
+  {
+    "id": "00000000-0000-4000-6666-000000000093",
+    "restaurant_id": "00000000-0000-4000-4444-000000000010",
+    "category_id": "00000000-0000-4000-5555-000000000002",
+    "name": "Trà Đá",
+    "description": "Trà đá mát lạnh",
+    "price": 5000,
+    "image": "https://picsum.photos/seed/food92/400/400",
+    "is_available": true
   }
 ]

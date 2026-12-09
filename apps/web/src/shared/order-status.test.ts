@@ -37,3 +37,13 @@ describe('order status mapping', () => {
     expect(customerStatusLabel('SEARCHING_DRIVER')).toBe('Nhà hàng đã nhận – đang tìm tài xế');
   });
 });
+
+describe('canCustomerCancel for rides', () => {
+  it('allows SEARCHING_DRIVER and ASSIGNED but not PICKED_UP; food stays CREATED-only', () => {
+    expect(canCustomerCancel('SEARCHING_DRIVER', null, 'RIDE')).toBe(true);
+    expect(canCustomerCancel('ASSIGNED', null, 'RIDE')).toBe(true);
+    expect(canCustomerCancel('PICKED_UP', null, 'RIDE')).toBe(false);
+    expect(canCustomerCancel('SEARCHING_DRIVER', null, 'FOOD')).toBe(false);
+    expect(canCustomerCancel('CREATED', null, 'FOOD')).toBe(true);
+  });
+});

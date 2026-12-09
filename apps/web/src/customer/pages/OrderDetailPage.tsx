@@ -165,7 +165,7 @@ export function OrderDetailPage() {
               Advance Status (DEV)
             </Button>
           )}
-          {canCustomerCancel(order.status, order.merchantAcceptedAt) && (
+          {canCustomerCancel(order.status, order.merchantAcceptedAt, order.serviceType) && (
             confirmCancel ? (
               <>
                 <Button data-testid="confirm-cancel-order" variant="destructive" size="sm" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()}>

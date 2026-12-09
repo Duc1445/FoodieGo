@@ -22,9 +22,11 @@ const PAYMENT_OK = ['AUTHORIZED', 'COD', 'COD_PENDING', 'CAPTURED', 'PAID'];
 export const canMerchantAccept = (status: string, merchantAcceptedAt?: string | null, paymentStatus?: string | null): boolean =>
   !merchantAcceptedAt && status === OrderStatus.CREATED && (!paymentStatus || PAYMENT_OK.includes(paymentStatus.toUpperCase()));
 
-/** Customer may cancel only while CREATED and before the restaurant accepts. */
-export const canCustomerCancel = (status: string, merchantAcceptedAt?: string | null): boolean =>
-  status === OrderStatus.CREATED && !merchantAcceptedAt;
+/** Food: only while CREATED and before the restaurant accepts. Rides: while searching or once a driver is assigned. */
+export const canCustomerCancel = (status: string, merchantAcceptedAt?: string | null, serviceType?: string | null): boolean =>
+  serviceType === 'RIDE'
+    ? status === OrderStatus.SEARCHING_DRIVER || status === OrderStatus.ASSIGNED
+    : status === OrderStatus.CREATED && !merchantAcceptedAt;
 
 /** Customer-facing (Vietnamese) status label. */
 export function customerStatusLabel(status: string, paymentStatus?: string | null, serviceType?: string | null): string {

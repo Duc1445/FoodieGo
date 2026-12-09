@@ -1,10 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+import { loadRoadGraph } from '../../packages/geo/src/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const V1_DIR = path.join(__dirname, 'data', 'v1');
+// DEMO_OUT_DIR lets tests generate into a temp dir without touching data/v1.
+const V1_DIR = process.env.DEMO_OUT_DIR || path.join(__dirname, 'data', 'v1');
 
 if (!fs.existsSync(V1_DIR)) {
   fs.mkdirSync(V1_DIR, { recursive: true });
@@ -24,9 +27,40 @@ const numCustomers = 10;
 const numMerchants = 6;
 const numDrivers = 3;
 const numOrders = 100;
+const numHueRestaurants = 4;
+const BOTS = { danang: 300, hue: 60 };
+const numSimCustomers = 50;
+
+// Snap every coordinate to a road-graph node so bots and quotes agree with the map.
+const graphs = { danang: loadRoadGraph('danang'), hue: loadRoadGraph('hue') };
+function snap(cityId, lat, lng) {
+  const g = graphs[cityId];
+  const [la, ln] = g.node(g.nearestNode(lat, lng));
+  return { latitude: la, longitude: ln };
+}
+// Deterministic PRNG so reruns produce the same accounts and coordinates.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(20261209);
 
 // All users have password '123456'
 const HASHED_PASSWORD = '$2a$10$rZmZ5abiDRSK/2Ol6jNg0ecfY9ehk.FWkvCSglmnAivxWCFLE3DHq';
+// Bot accounts use SIM_PASSWORD (default 123456, same hash).
+const SIM_PASSWORD = process.env.SIM_PASSWORD || '123456';
+const SIM_HASH =
+  SIM_PASSWORD === '123456'
+    ? HASHED_PASSWORD
+    : createRequire(path.join(__dirname, '../../apps/identity-service/'))('bcryptjs').hashSync(
+        SIM_PASSWORD,
+        10,
+      );
 
 const users = [];
 
@@ -56,7 +90,7 @@ for (let i = 1; i <= numCustomers; i++) {
 }
 
 // 3. Merchants
-for (let i = 1; i <= numMerchants; i++) {
+for (let i = 1; i <= numMerchants + numHueRestaurants; i++) {
   users.push({
     id: generateId('2222', i),
     email: `merchant${i}@foodiego.com`,
@@ -81,9 +115,66 @@ for (let i = 1; i <= numDrivers; i++) {
     approval_status: 'APPROVED',
     is_active: true,
     phone: `09200000${String(i).padStart(2, '0')}`,
+    driver_license: `DL-DEMO-${i}`,
+    vehicle_type: 'motorbike',
+    vehicle_plate: `43A-000.0${i}`,
   });
 }
+
+// 4b. Simulated drivers and customers (bots)
+const simAccounts = { drivers: [], customers: [] };
+const cityCodes = { danang: 'dn', hue: 'hue' };
+let simDriverIdx = 0;
+for (const [cityId, count] of Object.entries(BOTS)) {
+  for (let i = 1; i <= count; i++) {
+    const email = `bot-${cityCodes[cityId]}-${String(i).padStart(3, '0')}@sim.foodiego.vn`;
+    users.push({
+      id: generateId('3334', ++simDriverIdx),
+      email,
+      password: SIM_HASH,
+      full_name: `Bot Driver ${cityCodes[cityId].toUpperCase()} ${i}`,
+      role: 'driver',
+      approval_status: 'APPROVED',
+      is_active: true,
+      is_simulated: true,
+      vehicle_type: 'motorbike',
+      vehicle_plate: `BOT-${simDriverIdx}`,
+    });
+    simAccounts.drivers.push({ email, cityId });
+  }
+}
+const simAddresses = [];
+for (let i = 1; i <= numSimCustomers; i++) {
+  const cityId = i % 5 === 0 ? 'hue' : 'danang'; // 40 danang + 10 hue
+  const email = `bot-cus-${String(i).padStart(3, '0')}@sim.foodiego.vn`;
+  const g = graphs[cityId];
+  const [lat, lng] = g.node(g.randomNode(rng));
+  const userId = generateId('1112', i);
+  const addressId = generateId('111b', i);
+  users.push({
+    id: userId,
+    email,
+    password: SIM_HASH,
+    full_name: `Bot Customer ${i}`,
+    role: 'customer',
+    approval_status: 'APPROVED',
+    is_active: true,
+    is_simulated: true,
+  });
+  simAddresses.push({
+    id: addressId,
+    user_id: userId,
+    address: `Sim address ${i}, ${cityId}`,
+    phone: `09300000${String(i).padStart(2, '0')}`,
+    is_default: true,
+    latitude: lat,
+    longitude: lng,
+    city_id: cityId,
+  });
+  simAccounts.customers.push({ email, cityId, addressId, lat, lng });
+}
 writeJson('users.json', users);
+writeJson('sim-accounts.json', simAccounts);
 
 // Addresses (required by identity-service / user_addresses)
 const addresses = [];
@@ -94,8 +185,12 @@ for (let i = 1; i <= numCustomers; i++) {
     address: `12${i} Bạch Đằng, Hải Châu, Đà Nẵng`,
     phone: `09000000${String(i).padStart(2, '0')}`,
     is_default: true,
+    // Bạch Đằng riverside, nudged per customer, snapped to the road graph
+    ...snap('danang', 16.0712 + i * 0.0004, 108.2236 + i * 0.0003),
+    city_id: 'danang',
   });
 }
+addresses.push(...simAddresses);
 writeJson('addresses.json', addresses);
 
 // 5. Restaurants (Exactly 6 in Da Nang mapped to 6 merchants)
@@ -160,6 +255,33 @@ const restaurants = [
     district: 'Liên Chiểu',
     city: 'Da Nang',
   },
+  ...[
+    [
+      'Bún Bò Giò Heo Huế',
+      'Bún bò Huế giò heo chuẩn vị cố đô.',
+      16.4637,
+      107.5909,
+      '1 Lê Lợi, Vĩnh Ninh',
+    ],
+    ['Cơm Hến Cố Đô', 'Cơm hến Huế cay nồng.', 16.4698, 107.5846, '25 Mai Thúc Loan, Thuận Thành'],
+    [
+      'Bánh Khoái Thượng Tứ',
+      'Bánh khoái giòn rụm bên sông.',
+      16.4575,
+      107.5963,
+      '8 Phạm Ngũ Lão, Phú Hội',
+    ],
+    ['Chè Cung Đình', 'Chè Huế đủ vị cung đình.', 16.4662, 107.5774, '40 Đinh Tiên Hoàng, Phú Hậu'],
+  ].map(([name, description, la, ln, address], k) => ({
+    id: generateId('4444', 7 + k),
+    name,
+    description,
+    ...snap('hue', la, ln),
+    address,
+    district: 'Huế',
+    city: 'Hue',
+    city_id: 'hue',
+  })),
 ];
 
 const mappedRestaurants = restaurants.map((r, i) => ({
@@ -175,11 +297,11 @@ const mappedRestaurants = restaurants.map((r, i) => ({
   opening_time: '06:00',
   closing_time: '23:00',
   status: 'APPROVED',
-  latitude: r.latitude,
-  longitude: r.longitude,
+  ...(r.city_id ? r : { ...r, ...snap('danang', r.latitude, r.longitude) }),
   address: r.address,
   district: r.district,
   city: r.city,
+  city_id: r.city_id || 'danang',
   owner_id: generateId('2222', i + 1), // Merchant mapped
   is_active: true,
 }));
@@ -289,6 +411,26 @@ const menuTemplates = {
       cat: CAT_MON_THEM,
     },
     { name: 'Bia Heineken', desc: 'Bia ướp lạnh', price: 20000, cat: CAT_DO_UONG },
+  ],
+  'Bún Bò Giò Heo Huế': [
+    { name: 'Bún Bò Giò Heo', desc: 'Giò heo, chả cua', price: 55000, cat: CAT_DO_AN },
+    { name: 'Bún Bò Tái', desc: 'Bò tái mềm', price: 50000, cat: CAT_DO_AN },
+    { name: 'Nước Lọc', desc: 'Nước suối tinh khiết', price: 10000, cat: CAT_DO_UONG },
+  ],
+  'Cơm Hến Cố Đô': [
+    { name: 'Cơm Hến', desc: 'Cơm hến đặc biệt', price: 25000, cat: CAT_DO_AN },
+    { name: 'Hến Xúc Bánh Tráng', desc: 'Hến xúc giòn', price: 20000, cat: CAT_AN_VAT },
+    { name: 'Trà Đá', desc: 'Trà đá mát lạnh', price: 5000, cat: CAT_DO_UONG },
+  ],
+  'Bánh Khoái Thượng Tứ': [
+    { name: 'Bánh Khoái', desc: 'Bánh khoái tôm thịt', price: 35000, cat: CAT_DO_AN },
+    { name: 'Nem Lụi Huế', desc: 'Nem lụi nướng', price: 40000, cat: CAT_DO_AN },
+    { name: 'Nước Lọc', desc: 'Nước suối tinh khiết', price: 10000, cat: CAT_DO_UONG },
+  ],
+  'Chè Cung Đình': [
+    { name: 'Chè Bột Lọc', desc: 'Chè bột lọc heo quay', price: 20000, cat: CAT_AN_VAT },
+    { name: 'Chè Hạt Sen', desc: 'Chè hạt sen long nhãn', price: 25000, cat: CAT_AN_VAT },
+    { name: 'Trà Đá', desc: 'Trà đá mát lạnh', price: 5000, cat: CAT_DO_UONG },
   ],
 };
 

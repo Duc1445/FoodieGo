@@ -9,5 +9,6 @@ export const UserMapper = {
     json.driver_license || null,
     json.vehicle_type || null,
     json.vehicle_plate || null,
+    json.is_simulated === true,
   ],
 };

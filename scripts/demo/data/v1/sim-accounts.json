@@ -1,0 +1,1796 @@
+{
+  "drivers": [
+    {
+      "email": "bot-dn-001@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-002@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-003@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-004@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-005@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-006@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-007@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-008@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-009@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-010@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-011@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-012@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-013@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-014@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-015@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-016@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-017@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-018@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-019@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-020@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-021@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-022@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-023@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-024@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-025@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-026@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-027@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-028@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-029@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-030@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-031@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-032@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-033@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-034@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-035@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-036@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-037@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-038@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-039@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-040@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-041@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-042@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-043@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-044@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-045@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-046@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-047@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-048@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-049@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-050@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-051@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-052@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-053@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-054@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-055@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-056@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-057@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-058@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-059@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-060@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-061@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-062@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-063@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-064@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-065@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-066@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-067@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-068@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-069@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-070@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-071@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-072@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-073@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-074@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-075@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-076@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-077@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-078@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-079@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-080@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-081@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-082@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-083@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-084@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-085@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-086@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-087@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-088@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-089@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-090@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-091@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-092@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-093@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-094@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-095@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-096@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-097@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-098@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-099@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-100@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-101@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-102@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-103@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-104@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-105@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-106@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-107@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-108@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-109@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-110@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-111@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-112@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-113@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-114@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-115@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-116@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-117@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-118@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-119@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-120@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-121@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-122@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-123@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-124@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-125@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-126@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-127@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-128@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-129@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-130@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-131@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-132@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-133@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-134@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-135@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-136@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-137@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-138@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-139@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-140@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-141@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-142@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-143@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-144@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-145@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-146@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-147@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-148@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-149@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-150@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-151@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-152@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-153@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-154@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-155@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-156@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-157@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-158@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-159@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-160@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-161@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-162@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-163@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-164@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-165@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-166@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-167@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-168@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-169@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-170@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-171@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-172@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-173@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-174@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-175@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-176@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-177@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-178@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-179@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-180@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-181@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-182@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-183@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-184@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-185@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-186@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-187@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-188@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-189@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-190@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-191@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-192@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-193@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-194@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-195@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-196@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-197@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-198@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-199@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-200@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-201@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-202@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-203@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-204@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-205@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-206@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-207@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-208@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-209@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-210@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-211@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-212@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-213@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-214@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-215@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-216@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-217@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-218@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-219@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-220@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-221@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-222@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-223@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-224@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-225@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-226@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-227@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-228@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-229@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-230@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-231@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-232@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-233@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-234@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-235@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-236@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-237@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-238@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-239@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-240@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-241@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-242@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-243@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-244@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-245@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-246@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-247@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-248@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-249@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-250@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-251@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-252@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-253@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-254@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-255@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-256@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-257@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-258@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-259@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-260@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-261@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-262@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-263@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-264@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-265@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-266@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-267@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-268@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-269@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-270@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-271@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-272@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-273@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-274@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-275@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-276@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-277@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-278@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-279@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-280@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-281@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-282@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-283@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-284@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-285@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-286@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-287@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-288@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-289@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-290@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-291@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-292@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-293@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-294@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-295@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-296@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-297@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-298@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-299@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-dn-300@sim.foodiego.vn",
+      "cityId": "danang"
+    },
+    {
+      "email": "bot-hue-001@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-002@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-003@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-004@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-005@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-006@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-007@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-008@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-009@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-010@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-011@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-012@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-013@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-014@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-015@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-016@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-017@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-018@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-019@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-020@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-021@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-022@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-023@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-024@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-025@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-026@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-027@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-028@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-029@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-030@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-031@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-032@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-033@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-034@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-035@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-036@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-037@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-038@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-039@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-040@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-041@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-042@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-043@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-044@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-045@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-046@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-047@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-048@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-049@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-050@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-051@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-052@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-053@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-054@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-055@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-056@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-057@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-058@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-059@sim.foodiego.vn",
+      "cityId": "hue"
+    },
+    {
+      "email": "bot-hue-060@sim.foodiego.vn",
+      "cityId": "hue"
+    }
+  ],
+  "customers": [
+    {
+      "email": "bot-cus-001@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000001",
+      "lat": 16.036082,
+      "lng": 108.241654
+    },
+    {
+      "email": "bot-cus-002@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000002",
+      "lat": 16.099736,
+      "lng": 108.253069
+    },
+    {
+      "email": "bot-cus-003@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000003",
+      "lat": 16.008664,
+      "lng": 108.197221
+    },
+    {
+      "email": "bot-cus-004@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000004",
+      "lat": 16.055691,
+      "lng": 108.213616
+    },
+    {
+      "email": "bot-cus-005@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000005",
+      "lat": 16.482763,
+      "lng": 107.551765
+    },
+    {
+      "email": "bot-cus-006@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000006",
+      "lat": 16.09381,
+      "lng": 108.231306
+    },
+    {
+      "email": "bot-cus-007@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000007",
+      "lat": 16.058338,
+      "lng": 108.233981
+    },
+    {
+      "email": "bot-cus-008@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000008",
+      "lat": 16.061781,
+      "lng": 108.209493
+    },
+    {
+      "email": "bot-cus-009@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000009",
+      "lat": 15.987153,
+      "lng": 108.212302
+    },
+    {
+      "email": "bot-cus-010@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000010",
+      "lat": 16.413768,
+      "lng": 107.617656
+    },
+    {
+      "email": "bot-cus-011@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000011",
+      "lat": 16.008612,
+      "lng": 108.252323
+    },
+    {
+      "email": "bot-cus-012@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000012",
+      "lat": 16.036233,
+      "lng": 108.187183
+    },
+    {
+      "email": "bot-cus-013@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000013",
+      "lat": 16.032256,
+      "lng": 108.211029
+    },
+    {
+      "email": "bot-cus-014@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000014",
+      "lat": 15.983103,
+      "lng": 108.257186
+    },
+    {
+      "email": "bot-cus-015@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000015",
+      "lat": 16.492803,
+      "lng": 107.590418
+    },
+    {
+      "email": "bot-cus-016@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000016",
+      "lat": 15.996481,
+      "lng": 108.23507
+    },
+    {
+      "email": "bot-cus-017@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000017",
+      "lat": 16.056845,
+      "lng": 108.20837
+    },
+    {
+      "email": "bot-cus-018@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000018",
+      "lat": 16.042048,
+      "lng": 108.178741
+    },
+    {
+      "email": "bot-cus-019@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000019",
+      "lat": 16.076855,
+      "lng": 108.172826
+    },
+    {
+      "email": "bot-cus-020@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000020",
+      "lat": 16.485452,
+      "lng": 107.628686
+    },
+    {
+      "email": "bot-cus-021@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000021",
+      "lat": 16.070383,
+      "lng": 108.237995
+    },
+    {
+      "email": "bot-cus-022@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000022",
+      "lat": 15.99395,
+      "lng": 108.210789
+    },
+    {
+      "email": "bot-cus-023@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000023",
+      "lat": 15.977745,
+      "lng": 108.257624
+    },
+    {
+      "email": "bot-cus-024@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000024",
+      "lat": 16.015868,
+      "lng": 108.254293
+    },
+    {
+      "email": "bot-cus-025@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000025",
+      "lat": 16.501688,
+      "lng": 107.569045
+    },
+    {
+      "email": "bot-cus-026@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000026",
+      "lat": 16.050475,
+      "lng": 108.216628
+    },
+    {
+      "email": "bot-cus-027@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000027",
+      "lat": 16.057188,
+      "lng": 108.231401
+    },
+    {
+      "email": "bot-cus-028@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000028",
+      "lat": 15.998568,
+      "lng": 108.215007
+    },
+    {
+      "email": "bot-cus-029@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000029",
+      "lat": 16.044204,
+      "lng": 108.203349
+    },
+    {
+      "email": "bot-cus-030@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000030",
+      "lat": 16.479943,
+      "lng": 107.600285
+    },
+    {
+      "email": "bot-cus-031@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000031",
+      "lat": 16.01944,
+      "lng": 108.194439
+    },
+    {
+      "email": "bot-cus-032@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000032",
+      "lat": 15.985071,
+      "lng": 108.239095
+    },
+    {
+      "email": "bot-cus-033@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000033",
+      "lat": 16.005405,
+      "lng": 108.193883
+    },
+    {
+      "email": "bot-cus-034@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000034",
+      "lat": 16.007133,
+      "lng": 108.255598
+    },
+    {
+      "email": "bot-cus-035@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000035",
+      "lat": 16.495768,
+      "lng": 107.602235
+    },
+    {
+      "email": "bot-cus-036@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000036",
+      "lat": 16.092708,
+      "lng": 108.232531
+    },
+    {
+      "email": "bot-cus-037@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000037",
+      "lat": 16.026476,
+      "lng": 108.19099
+    },
+    {
+      "email": "bot-cus-038@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000038",
+      "lat": 16.052519,
+      "lng": 108.180588
+    },
+    {
+      "email": "bot-cus-039@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000039",
+      "lat": 16.038261,
+      "lng": 108.246577
+    },
+    {
+      "email": "bot-cus-040@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000040",
+      "lat": 16.466414,
+      "lng": 107.551886
+    },
+    {
+      "email": "bot-cus-041@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000041",
+      "lat": 16.006182,
+      "lng": 108.188604
+    },
+    {
+      "email": "bot-cus-042@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000042",
+      "lat": 16.01076,
+      "lng": 108.198728
+    },
+    {
+      "email": "bot-cus-043@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000043",
+      "lat": 15.978551,
+      "lng": 108.206341
+    },
+    {
+      "email": "bot-cus-044@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000044",
+      "lat": 16.073368,
+      "lng": 108.161916
+    },
+    {
+      "email": "bot-cus-045@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000045",
+      "lat": 16.487437,
+      "lng": 107.636346
+    },
+    {
+      "email": "bot-cus-046@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000046",
+      "lat": 16.035207,
+      "lng": 108.180639
+    },
+    {
+      "email": "bot-cus-047@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000047",
+      "lat": 16.058736,
+      "lng": 108.17601
+    },
+    {
+      "email": "bot-cus-048@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000048",
+      "lat": 16.055373,
+      "lng": 108.163297
+    },
+    {
+      "email": "bot-cus-049@sim.foodiego.vn",
+      "cityId": "danang",
+      "addressId": "00000000-0000-4000-111b-000000000049",
+      "lat": 15.990661,
+      "lng": 108.24404
+    },
+    {
+      "email": "bot-cus-050@sim.foodiego.vn",
+      "cityId": "hue",
+      "addressId": "00000000-0000-4000-111b-000000000050",
+      "lat": 16.468572,
+      "lng": 107.600522
+    }
+  ]
+}

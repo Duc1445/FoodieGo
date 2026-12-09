@@ -22,7 +22,7 @@ async function verify() {
   try {
     // 1. Basic Counts
     const { rows: users } = await pool.query(
-      'SELECT role, COUNT(*) as count FROM users GROUP BY role',
+      'SELECT role, COUNT(*) as count FROM users WHERE is_simulated = false GROUP BY role',
     );
     let adminCount = 0,
       customerCount = 0,
@@ -36,16 +36,16 @@ async function verify() {
     });
 
     const totalUsers = adminCount + customerCount + merchantCount + driverCount;
-    assert(totalUsers === 20, `Total Users = 20 (Actual: ${totalUsers})`);
+    assert(totalUsers === 24, `Total Users = 24 (Actual: ${totalUsers})`);
     assert(adminCount === 1, `Admins = 1 (Actual: ${adminCount})`);
     assert(customerCount === 10, `Customers = 10 (Actual: ${customerCount})`);
-    assert(merchantCount === 6, `Merchants = 6 (Actual: ${merchantCount})`);
+    assert(merchantCount === 10, `Merchants = 10 (Actual: ${merchantCount})`);
     assert(driverCount === 3, `Drivers = 3 (Actual: ${driverCount})`);
 
     const { rows: restaurants } = await pool.query('SELECT COUNT(*) FROM restaurants');
     assert(
-      parseInt(restaurants[0].count) === 6,
-      `Restaurants = 6 (Actual: ${restaurants[0].count})`,
+      parseInt(restaurants[0].count) === 10,
+      `Restaurants = 10 (Actual: ${restaurants[0].count})`,
     );
 
     const { rows: menus } = await pool.query('SELECT COUNT(*) FROM menu_items');
@@ -68,7 +68,7 @@ async function verify() {
     const { rows: emptyRestaurants } = await pool.query(`
       SELECT r.id FROM restaurants r
       LEFT JOIN orders o ON o.restaurant_id = r.id
-      WHERE o.id IS NULL
+      WHERE o.id IS NULL AND r.city_id = 'danang'
     `);
     assert(emptyRestaurants.length === 0, `All restaurants have orders`);
 
@@ -105,7 +105,7 @@ async function verify() {
     // Da Nang approx bounds: Lat 15.9 to 16.2, Lng 107.8 to 108.4
     const { rows: invalidLocs } = await pool.query(`
       SELECT name, latitude, longitude FROM restaurants 
-      WHERE latitude < 15.9 OR latitude > 16.2 OR longitude < 107.8 OR longitude > 108.4
+      WHERE city_id = 'danang' AND (latitude < 15.9 OR latitude > 16.2 OR longitude < 107.8 OR longitude > 108.4)
     `);
     assert(invalidLocs.length === 0, `All restaurants coordinates inside Da Nang bounds`);
   } catch (err) {

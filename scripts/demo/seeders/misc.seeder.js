@@ -2,12 +2,24 @@ export async function seedAddresses(pool, data) {
   console.log('[Demo] Seeding Addresses...');
   for (const item of data) {
     await pool.query(
-      `INSERT INTO addresses (id, user_id, address, phone, is_default)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO addresses (id, user_id, address, phone, is_default, latitude, longitude, city_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (id) DO UPDATE SET 
          address = EXCLUDED.address,
-         phone = EXCLUDED.phone`,
-      [item.id, item.user_id, item.address, item.phone, item.is_default],
+         phone = EXCLUDED.phone,
+         latitude = EXCLUDED.latitude,
+         longitude = EXCLUDED.longitude,
+         city_id = EXCLUDED.city_id`,
+      [
+        item.id,
+        item.user_id,
+        item.address,
+        item.phone,
+        item.is_default,
+        item.latitude ?? null,
+        item.longitude ?? null,
+        item.city_id ?? null,
+      ],
     );
   }
 }

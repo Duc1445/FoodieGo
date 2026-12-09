@@ -15,5 +15,6 @@ export const RestaurantMapper = {
     json.latitude || 0,
     json.longitude || 0,
     json.is_active !== undefined ? json.is_active : true,
+    json.city_id || 'danang',
   ],
 };

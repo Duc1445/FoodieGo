@@ -60,7 +60,8 @@ export const updateDeliveryStatus = async (req, res, next) => {
 
 export const listDeliveries = async (req, res, next) => {
   try {
-    const { status, orderId, driverId, page, limit, sort } = req.query;
+    const { status, orderId, page, limit, sort } = req.query;
+    const driverId = req.user.role === 'driver' ? req.user.id : req.query.driverId;
     if (status === 'waiting') return selfAcceptRemoved(req, res);
     const limitInt = limit ? parseInt(limit, 10) : 10;
     const pageInt = page ? parseInt(page, 10) : 1;

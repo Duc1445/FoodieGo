@@ -43,13 +43,13 @@ describe('R9: DeliveryService never swallows order status sync errors', () => {
     expect(repo.updateStatus).not.toHaveBeenCalled();
   });
 
-  test("a driver cannot move another driver's order (NOT_YOUR_ORDER comes from the order service)", async () => {
+  test("a driver cannot move another driver's order (refused before any write)", async () => {
     repo.findById.mockResolvedValue({ id: 'd1', order_id: 'o1', driver_id: 'drv' });
-    orderSvc.driverStatus.mockRejectedValue(Object.assign(new Error('x'), { statusCode: 403 }));
+
     await expect(updateStatus('d1', 'picked_up', { actorId: 'drv2' })).rejects.toMatchObject({
       statusCode: 403,
     });
-    expect(orderSvc.driverStatus).toHaveBeenCalledWith('o1', 'drv2', 'PICKED_UP');
+    expect(orderSvc.driverStatus).not.toHaveBeenCalled();
     expect(repo.updateStatus).not.toHaveBeenCalled();
   });
 

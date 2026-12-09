@@ -78,7 +78,14 @@ describe('Delivery Routes', () => {
     ]) {
       orderSvc.driverStatus.mockClear();
       pool.query.mockResolvedValueOnce({
-        rows: [{ id: deliveryId, order_id: orderId, status: 'x' }],
+        rows: [
+          {
+            id: deliveryId,
+            order_id: orderId,
+            driver_id: '123e4567-e89b-12d3-a456-426614174003',
+            status: 'x',
+          },
+        ],
       });
       pool.query.mockResolvedValueOnce({ rows: [{ id: deliveryId, status }] });
       const res = await request(app)
@@ -96,7 +103,14 @@ describe('Delivery Routes', () => {
 
   it('PATCH /api/v1/delivery/:id/status - should update status', async () => {
     pool.query.mockResolvedValueOnce({
-      rows: [{ id: deliveryId, order_id: orderId, status: 'accepted' }],
+      rows: [
+        {
+          id: deliveryId,
+          order_id: orderId,
+          driver_id: '123e4567-e89b-12d3-a456-426614174003',
+          status: 'accepted',
+        },
+      ],
     });
     pool.query.mockResolvedValueOnce({ rows: [{ id: deliveryId, status: 'delivering' }] });
     const res = await request(app)
@@ -113,6 +127,18 @@ describe('Delivery Routes', () => {
       .set('Authorization', `Bearer ${driverToken}`)
       .send({ status: 'delivering' });
     expect(res.status).toBe(404);
+  });
+
+  it('PATCH /api/v1/delivery/:id/status - another driver gets 403 for any status, nothing written', async () => {
+    pool.query.mockResolvedValueOnce({
+      rows: [{ id: deliveryId, order_id: orderId, driver_id: 'someone-else', status: 'accepted' }],
+    });
+    const res = await request(app)
+      .patch(`/api/v1/delivery/${deliveryId}/status`)
+      .set('Authorization', `Bearer ${driverToken}`)
+      .send({ status: 'delivering' });
+    expect(res.status).toBe(403);
+    expect(pool.query).toHaveBeenCalledTimes(1);
   });
 
   it('GET /health - should return 200', async () => {

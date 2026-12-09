@@ -45,7 +45,9 @@ function Recenter({ center }: { center: [number, number] }) {
 /** Shared Leaflet map: driver dots, labelled markers, a route line, optional click handler. */
 export function LiveMap({ center, zoom = 14, drivers = [], markers = [], polyline, onClick, height = 360 }: LiveMapProps) {
   return (
-    <MapContainer center={center} zoom={zoom} style={{ height, width: '100%' }} data-testid="live-map">
+    // react-leaflet's MapContainer does not forward data-* props to its div, so the test id lives on a wrapper.
+    <div data-testid="live-map" style={{ height, width: '100%' }}>
+    <MapContainer center={center} zoom={zoom} style={{ height, width: '100%' }}>
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -54,7 +56,7 @@ export function LiveMap({ center, zoom = 14, drivers = [], markers = [], polylin
       {onClick && <Clicks onClick={onClick} />}
       {polyline && polyline.length > 1 && <Polyline positions={polyline} pathOptions={{ color: '#2563eb', weight: 4 }} />}
       {markers.map((m) => (
-        <Marker key={m.id} position={[m.lat, m.lng]} icon={dot(MARKER_COLOR[m.kind])} data-testid={`marker-${m.id}`}>
+        <Marker key={m.id} position={[m.lat, m.lng]} icon={dot(MARKER_COLOR[m.kind])}>
           {m.label && <Tooltip>{m.label}</Tooltip>}
         </Marker>
       ))}
@@ -67,5 +69,6 @@ export function LiveMap({ center, zoom = 14, drivers = [], markers = [], polylin
         />
       ))}
     </MapContainer>
+    </div>
   );
 }

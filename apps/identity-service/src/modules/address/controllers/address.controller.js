@@ -1,5 +1,6 @@
 import { AddressRepository } from '../repositories/address.repository.js';
 import { successResponse, NotFoundError, ValidationError } from '@foodiego/core';
+import { resolveLocation } from '../location.js';
 
 const repository = new AddressRepository();
 const MAX_ADDRESSES = 10;
@@ -22,6 +23,8 @@ export class AddressController {
     try {
       const targetUserId = req.params.id;
       const { address, phone, isDefault } = req.body;
+      const loc = resolveLocation(req.body);
+      if (loc.error) return res.status(400).json({ success: false, ...loc.error });
 
       if (!address || !phone) {
         throw new ValidationError('Address and phone are required', 'MISSING_FIELDS');
@@ -36,7 +39,12 @@ export class AddressController {
         );
       }
 
-      const newAddress = await repository.create(targetUserId, { address, phone, isDefault });
+      const newAddress = await repository.create(targetUserId, {
+        address,
+        phone,
+        isDefault,
+        ...loc,
+      });
       return successResponse(res, newAddress, 201);
     } catch (err) {
       next(err);
@@ -48,11 +56,16 @@ export class AddressController {
       const targetUserId = req.params.id;
       const { addressId } = req.params;
       const { address, phone, isDefault } = req.body;
+      // Only touch coordinates when the request carries them.
+      const hasLoc = req.body.latitude !== undefined || req.body.longitude !== undefined;
+      const loc = hasLoc ? resolveLocation(req.body) : {};
+      if (loc.error) return res.status(400).json({ success: false, ...loc.error });
 
       const updated = await repository.update(addressId, targetUserId, {
         address,
         phone,
         isDefault,
+        ...loc,
       });
 
       if (!updated) {

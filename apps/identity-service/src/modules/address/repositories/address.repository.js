@@ -46,8 +46,8 @@ export class AddressRepository {
       }
 
       const query = `
-        INSERT INTO addresses (user_id, address, phone, is_default)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO addresses (user_id, address, phone, is_default, latitude, longitude, city_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING *
       `;
       const result = await client.query(query, [
@@ -55,6 +55,9 @@ export class AddressRepository {
         data.address,
         data.phone,
         data.isDefault || false,
+        data.latitude ?? null,
+        data.longitude ?? null,
+        data.cityId ?? null,
       ]);
 
       await client.query('COMMIT');
@@ -102,6 +105,10 @@ export class AddressRepository {
       if (data.isDefault !== undefined) {
         updates.push(`is_default = $${idx++}`);
         values.push(data.isDefault);
+      }
+      if (data.latitude !== undefined) {
+        updates.push(`latitude = $${idx++}`, `longitude = $${idx++}`, `city_id = $${idx++}`);
+        values.push(data.latitude, data.longitude, data.cityId ?? null);
       }
 
       updates.push(`updated_at = NOW()`);

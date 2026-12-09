@@ -21,4 +21,5 @@ export const ContractEventTypes = Object.freeze({
   PAYMENT_FAILED: 'PaymentFailed',
   PAYMENT_REFUNDED: 'PaymentRefunded',
   REFUND_PAYMENT_COMMAND: 'RefundPaymentCommand',
+  CASH_COLLECTED: 'CashCollected',
 });

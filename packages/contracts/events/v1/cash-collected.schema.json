@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://foodiego.com/schemas/v1/cash-collected.schema.json",
+  "title": "CashCollected",
+  "type": "object",
+  "allOf": [
+    { "$ref": "../common/event-metadata.schema.json" }
+  ],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "eventType": { "const": "CashCollected" },
+    "aggregateType": { "enum": ["Order", "Payment"] },
+    "aggregateId": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "const": "VND" },
+        "driverId": { "type": "string" },
+        "traceId": { "type": "string" }
+      },
+      "required": ["orderId", "amount", "currency", "driverId"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["eventType", "aggregateType", "aggregateId", "payload"]
+}

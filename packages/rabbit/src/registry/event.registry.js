@@ -44,6 +44,7 @@ export const EventTypes = {
   PAYMENT_REFUNDED: 'PaymentRefunded',
   PAYMENT_EXPIRED: 'PaymentExpired',
   REFUND_PAYMENT_COMMAND: 'RefundPaymentCommand',
+  CASH_COLLECTED: 'CashCollected',
 };
 
 const EXPLICIT_TOPIC_MAP = {
@@ -64,6 +65,7 @@ const EXPLICIT_TOPIC_MAP = {
   [EventTypes.PAYMENT_REFUND_REQUESTED]: 'foodiego.payment.events',
   [EventTypes.PAYMENT_REFUNDED]: 'foodiego.payment.events',
   [EventTypes.PAYMENT_EXPIRED]: 'foodiego.payment.events',
+  [EventTypes.CASH_COLLECTED]: 'foodiego.payment.events',
 
   [EventTypes.ORDER_STATUS_CHANGED]: 'foodiego.orders.events',
 };

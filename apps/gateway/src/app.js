@@ -21,7 +21,7 @@ export function createApp({
   if (env.NODE_ENV === 'production' && internalToken === 'dev-only-internal-token') {
     throw new Error('Refusing to start with default internal token');
   }
-  const origins = (env.ALLOWED_ORIGINS || 'http://localhost:8080')
+  const origins = (env.ALLOWED_ORIGINS || 'http://localhost:8080,http://localhost')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);

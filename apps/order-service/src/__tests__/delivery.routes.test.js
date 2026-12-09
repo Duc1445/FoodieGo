@@ -12,7 +12,11 @@ jest.unstable_mockModule('../config/database.js', () => {
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 const orderSvc = {
-  getOrderDetail: jest.fn().mockResolvedValue({ status: 'ASSIGNED' }),
+  getOrderDetail: jest.fn().mockResolvedValue({
+    status: 'ASSIGNED',
+    userId: '123e4567-e89b-12d3-a456-426614174001',
+    driverId: '123e4567-e89b-12d3-a456-426614174003',
+  }),
   changeOrderStatus: jest.fn().mockResolvedValue({}),
   driverStatus: jest.fn().mockResolvedValue({}),
 };
@@ -53,6 +57,35 @@ describe('Delivery Routes', () => {
       .get(`/api/v1/delivery/order/${orderId}`)
       .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
+  });
+
+  it('GET /api/v1/delivery/order/:orderId - a customer who does not own the order gets 403 and no delivery is read', async () => {
+    const stranger = jwt.sign(
+      { id: '123e4567-e89b-12d3-a456-4266141740ff', role: 'customer' },
+      'fallback_secret',
+      { expiresIn: '1h' },
+    );
+    const res = await request(app)
+      .get(`/api/v1/delivery/order/${orderId}`)
+      .set('Authorization', `Bearer ${stranger}`);
+    expect(res.status).toBe(403);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it('GET /api/v1/delivery/order/:orderId - another driver gets 403; the assigned driver and an admin get 200', async () => {
+    const other = jwt.sign(
+      { id: '123e4567-e89b-12d3-a456-4266141740aa', role: 'driver' },
+      'fallback_secret',
+      { expiresIn: '1h' },
+    );
+    const admin = jwt.sign({ id: 'a-1', role: 'admin' }, 'fallback_secret', { expiresIn: '1h' });
+    const get = (t) =>
+      request(app).get(`/api/v1/delivery/order/${orderId}`).set('Authorization', `Bearer ${t}`);
+    expect((await get(other)).status).toBe(403);
+    pool.query.mockResolvedValueOnce({ rows: [{ id: deliveryId, status: 'accepted' }] });
+    expect((await get(driverToken)).status).toBe(200);
+    pool.query.mockResolvedValueOnce({ rows: [{ id: deliveryId, status: 'accepted' }] });
+    expect((await get(admin)).status).toBe(200);
   });
 
   it('PATCH /api/v1/delivery/:id/accept - self accept was removed: 410 SELF_ACCEPT_REMOVED', async () => {

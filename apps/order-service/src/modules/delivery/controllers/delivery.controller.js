@@ -1,4 +1,8 @@
+import { AuthorizationError, NotFoundError } from '@foodiego/core';
 import * as deliveryService from '../services/delivery.service.js';
+import { OrderService } from '../../order/services/order.service.js';
+
+const orderService = new OrderService();
 
 const mapDeliveryToCamelCase = (d) => ({
   id: d.id,
@@ -22,6 +26,18 @@ const mapDeliveryToCamelCase = (d) => ({
 
 export const getDeliveryByOrder = async (req, res, next) => {
   try {
+    // Only the order's customer, its assigned driver and admins may read delivery details (PII).
+    const { id: uid, role } = req.user;
+    if (role !== 'admin') {
+      const order = await orderService.getOrderDetail(req.params.orderId, null).catch((err) => {
+        if (err instanceof NotFoundError) return null;
+        throw err;
+      });
+      if (!order) return res.status(404).json({ success: false, message: 'Delivery not found' });
+      if (order.userId !== uid && order.driverId !== uid) {
+        throw new AuthorizationError('Not authorized to view this delivery');
+      }
+    }
     const delivery = await deliveryService.findByOrderId(req.params.orderId);
     if (!delivery) return res.status(404).json({ success: false, message: 'Delivery not found' });
     res.json({ success: true, data: mapDeliveryToCamelCase(delivery) });

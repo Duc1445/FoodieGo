@@ -3,6 +3,4 @@
 set -u
 cd "$(dirname "$0")/../.."
 export WEB_URL=${WEB_URL:-http://localhost}
-EVIDENCE_NO_RESET=0 true
-sleep 6
 pnpm --filter web exec playwright test -c ../../tests/e2e/playwright.evidence.config.ts "$@"

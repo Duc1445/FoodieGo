@@ -120,16 +120,16 @@ describe('order saga (R3-R6)', () => {
     expect(trx.emitted).toEqual([]);
   });
 
-  test('merchant accept -> SEARCHING_DRIVER + dispatch (delivery waiting), idempotent', async () => {
+  test('merchant accept -> SEARCHING_DRIVER (dispatch-service polls; no delivery row), idempotent', async () => {
     seed({ inventory_status: 'RESERVED', payment_status: 'AUTHORIZED' });
     pool.connect.mockResolvedValue(makeClient());
     await svc.merchantAccept(ORDER, { role: 'merchant', actorId: 'm1' });
     expect(orders.get(ORDER)).toMatchObject({ status: 'SEARCHING_DRIVER' });
     expect(orders.get(ORDER).merchant_accepted_at).toBeTruthy();
-    expect(deliveries).toEqual([ORDER]);
+    expect(deliveries).toEqual([]); // no waiting row any more
     const again = await svc.merchantAccept(ORDER, { role: 'merchant', actorId: 'm1' });
     expect(again.status).toBe('SEARCHING_DRIVER');
-    expect(deliveries).toEqual([ORDER]);
+    expect(deliveries).toEqual([]); // no waiting row any more
   });
 
   test('merchant accept confirms the reserved stock; nothing earlier does', async () => {
@@ -257,7 +257,7 @@ describe('order saga (R3-R6)', () => {
     await svc.processInventoryReserved(ev('InventoryReserved'), t2); // payment no longer PENDING
     expect(orders.get(ORDER).status).toBe('SEARCHING_DRIVER');
     expect(t2.emitted).toEqual([]);
-    expect(deliveries).toEqual([ORDER]);
+    expect(deliveries).toEqual([]); // no waiting row any more
 
     // refund/release acknowledgements settle the facts and stop the compensation loop
     seed({ status: 'CANCELLED', payment_status: 'AUTHORIZED', inventory_status: 'RESERVED' });

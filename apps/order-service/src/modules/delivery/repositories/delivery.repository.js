@@ -1,16 +1,29 @@
 import pool from '../../../config/database.js';
 
-// Idempotent: one delivery per order (callers hold the order row lock).
-export const create = async (orderId, db = pool) => {
-  const { rows } = await db.query(
-    `INSERT INTO delivery (id, order_id, status, created_at, updated_at)
-     SELECT gen_random_uuid(), $1, 'waiting', NOW(), NOW()
-     WHERE NOT EXISTS (SELECT 1 FROM delivery WHERE order_id = $1)
-     RETURNING *`,
-    [orderId],
+// Dispatch assigned a driver: one delivery row per order (callers hold the order row lock).
+export const createAssigned = async (orderId, driverId, db = pool) => {
+  const upd = await db.query(
+    `UPDATE delivery SET driver_id = $2, status = 'accepted', updated_at = NOW()
+     WHERE order_id = $1 RETURNING *`,
+    [orderId, driverId],
   );
-  return rows[0] || null;
+  if (upd.rows[0]) return upd.rows[0];
+  const { rows } = await db.query(
+    `INSERT INTO delivery (id, order_id, driver_id, status, created_at, updated_at)
+     VALUES (gen_random_uuid(), $1, $2, 'accepted', NOW(), NOW()) RETURNING *`,
+    [orderId, driverId],
+  );
+  return rows[0];
 };
+
+export const removeByOrder = (orderId, db = pool) =>
+  db.query(`DELETE FROM delivery WHERE order_id = $1`, [orderId]);
+
+export const setStatusByOrder = (orderId, status, db = pool) =>
+  db.query(`UPDATE delivery SET status = $2, updated_at = NOW() WHERE order_id = $1`, [
+    orderId,
+    status,
+  ]);
 
 export const findByOrderId = async (orderId) => {
   const { rows } = await pool.query(`SELECT * FROM delivery WHERE order_id = $1`, [orderId]);
@@ -20,16 +33,6 @@ export const findByOrderId = async (orderId) => {
 export const findById = async (deliveryId) => {
   const { rows } = await pool.query(`SELECT * FROM delivery WHERE id = $1`, [deliveryId]);
   return rows[0] || null;
-};
-
-export const assignDriver = async (deliveryId, driverId) => {
-  const { rows } = await pool.query(
-    `UPDATE delivery SET driver_id = $2, status = 'accepted', updated_at = NOW()
-     WHERE id = $1 AND status = 'waiting'
-     RETURNING *`,
-    [deliveryId, driverId],
-  );
-  return rows[0];
 };
 
 export const updateStatus = async (deliveryId, status) => {

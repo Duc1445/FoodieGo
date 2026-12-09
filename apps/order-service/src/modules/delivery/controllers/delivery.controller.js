@@ -30,19 +30,12 @@ export const getDeliveryByOrder = async (req, res, next) => {
   }
 };
 
-export const acceptDelivery = async (req, res, next) => {
-  try {
-    const delivery = await deliveryService.assignDriver(req.params.id, req.user.id);
-    if (!delivery) return res.status(404).json({ success: false, message: 'Delivery not found' });
-    res.json({
-      success: true,
-      message: 'Delivery accepted',
-      data: mapDeliveryToCamelCase(delivery),
-    });
-  } catch (err) {
-    next(err);
-  }
-};
+export const selfAcceptRemoved = (_req, res) =>
+  res.status(410).json({
+    success: false,
+    code: 'SELF_ACCEPT_REMOVED',
+    message: 'Orders are offered to drivers by dispatch; accept via /api/v1/dispatch/offers',
+  });
 
 export const updateDeliveryStatus = async (req, res, next) => {
   try {
@@ -68,6 +61,7 @@ export const updateDeliveryStatus = async (req, res, next) => {
 export const listDeliveries = async (req, res, next) => {
   try {
     const { status, orderId, driverId, page, limit, sort } = req.query;
+    if (status === 'waiting') return selfAcceptRemoved(req, res);
     const limitInt = limit ? parseInt(limit, 10) : 10;
     const pageInt = page ? parseInt(page, 10) : 1;
 

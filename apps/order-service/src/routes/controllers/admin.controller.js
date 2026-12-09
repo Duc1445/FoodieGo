@@ -1,6 +1,9 @@
 import { OrderRepository } from '../../modules/order/repositories/order.repository.js';
 
+import { OrderService } from '../../modules/order/services/order.service.js';
+
 const orderRepo = new OrderRepository();
+const orderService = new OrderService();
 
 export const getAllOrders = async (req, res, next) => {
   try {
@@ -33,6 +36,15 @@ export const getStats = async (req, res, next) => {
   try {
     const stats = await orderRepo.getAdminStats();
     res.json({ success: true, data: stats });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resolveOrder = async (req, res, next) => {
+  try {
+    const data = await orderService.resolveStuck(req.params.id, req.body || {}, req.user.id);
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }

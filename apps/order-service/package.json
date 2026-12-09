@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --testPathPattern=\"(auth.middleware|delivery.model|order.routes|saga-v2|state-machine|delivery-sync|internal-route)\"",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --testPathPattern=\"(auth.middleware|delivery.model|order.routes|saga-v2|state-machine|delivery-sync|internal-route|cod-saga|ride|internal-dispatch|driver-status|admin-resolve|realtime-publish)\"",
     "test:integration": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --testPathPattern=\"routes\"",
     "order:update-status": "node scripts/update-order-status.js",
     "lint": "eslint src/**/*.js",

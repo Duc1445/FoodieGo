@@ -8,6 +8,7 @@ const controller = new CartController();
 router.use(authenticate);
 
 router.get('/', controller.getCart.bind(controller));
+router.get('/delivery-quote', controller.deliveryQuote.bind(controller));
 router.put('/items', controller.addItem.bind(controller));
 router.patch('/items/:id', controller.updateItemQuantity.bind(controller));
 router.delete('/items/:id', controller.removeItem.bind(controller));

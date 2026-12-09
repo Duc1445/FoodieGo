@@ -23,14 +23,8 @@ router.get(
   deliveryController.getDeliveryByOrder,
 );
 
-router.patch(
-  '/:id/accept',
-  authenticate,
-  authorize('driver'),
-  param('id').isUUID().withMessage('id must be a valid UUID'),
-  validate,
-  deliveryController.acceptDelivery,
-);
+// Drivers no longer pick jobs from a list: dispatch-service offers them.
+router.patch('/:id/accept', deliveryController.selfAcceptRemoved);
 
 router.patch(
   '/:id/status',

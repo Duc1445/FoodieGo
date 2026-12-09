@@ -74,8 +74,9 @@ export class CheckoutRepository {
       // 2. Insert Order
       const insertOrderQuery = `
         INSERT INTO orders (
-          user_id, restaurant_id, status, subtotal, delivery_fee, tax, discount, total, currency, payment_method, address_id, idempotency_key
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          user_id, restaurant_id, status, subtotal, delivery_fee, tax, discount, total, currency, payment_method, address_id, idempotency_key,
+          city_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_m, surge_multiplier
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
         RETURNING id;
       `;
       const orderRes = await client.query(insertOrderQuery, [
@@ -91,6 +92,13 @@ export class CheckoutRepository {
         order.paymentMethod,
         order.addressId,
         order.idempotencyKey,
+        order.cityId ?? null,
+        order.pickup?.lat ?? null,
+        order.pickup?.lng ?? null,
+        order.dropoff?.lat ?? null,
+        order.dropoff?.lng ?? null,
+        order.distanceM ?? null,
+        order.surgeMultiplier ?? 1,
       ]);
       const orderId = orderRes.rows[0].id;
 
@@ -184,6 +192,16 @@ export class CheckoutRepository {
     } finally {
       client.release();
     }
+  }
+
+  /** Coordinates of one of the user's addresses (columns added by migration 020). */
+  async getAddress(userId, addressId) {
+    const { rows } = await pool.query(
+      `SELECT latitude, longitude, city_id FROM addresses
+       WHERE id = $1 AND user_id = $2 AND is_active = true`,
+      [addressId, userId],
+    );
+    return rows[0] || null;
   }
 
   async getOrderById(orderId) {

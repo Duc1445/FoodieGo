@@ -15,3 +15,25 @@ const syncFailures = metrics.registry
 
 export const incDeliverySyncFailure = (targetStatus) =>
   syncFailures?.inc({ target_status: targetStatus });
+
+const statusTotal = metrics.registry
+  ? new client.Counter({
+      name: 'orders_status_total',
+      help: 'Order status transitions',
+      labelNames: ['to', 'service_type'],
+      registers: [metrics.registry],
+    })
+  : null;
+
+export const incOrderStatus = (to, serviceType = 'FOOD') =>
+  statusTotal?.inc({ to, service_type: serviceType });
+
+const rtFailures = metrics.registry
+  ? new client.Counter({
+      name: 'realtime_publish_failures_total',
+      help: 'Realtime publishes that failed after commit',
+      registers: [metrics.registry],
+    })
+  : null;
+
+export const incRealtimeFailure = () => rtFailures?.inc();

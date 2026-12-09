@@ -41,3 +41,5 @@ export class OrderStateMachine {
     return this.state;
   }
 }
+
+export const isCash = (m) => ['cod', 'cash'].includes(String(m || '').toLowerCase());

@@ -1,11 +1,16 @@
 import pool from '../../../config/database.js';
+import { isCash } from '../../checkout/state/order.state.js';
+
+const point = (lat, lng) =>
+  lat == null || lng == null ? null : { lat: Number(lat), lng: Number(lng) };
 
 export class OrderRepository {
   async findOrdersByUserId(userId) {
     const client = await pool.connect();
     try {
       const query = `
-        SELECT id, restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
+        SELECT id, restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt",
+          service_type as "serviceType", city_id as "cityId", driver_id as "driverId", stuck
         FROM orders
         WHERE user_id = $1
         ORDER BY created_at DESC
@@ -21,7 +26,8 @@ export class OrderRepository {
     const client = await pool.connect();
     try {
       const query = `
-        SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt"
+        SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt",
+          service_type as "serviceType", city_id as "cityId", driver_id as "driverId", stuck
         FROM orders
         WHERE restaurant_id = $1
         ORDER BY created_at DESC
@@ -41,6 +47,8 @@ export class OrderRepository {
           o.id, o.user_id, o.restaurant_id, o.status, 
           o.subtotal, o.delivery_fee, o.tax, o.discount, o.total, o.created_at, o.payment_method,
           o.payment_status, o.inventory_status, o.merchant_accepted_at,
+          o.service_type, o.city_id, o.pickup_lat, o.pickup_lng, o.dropoff_lat, o.dropoff_lng,
+          o.distance_m, o.surge_multiplier, o.driver_id, o.stuck, r.name AS restaurant_name,
           (
             SELECT COALESCE(json_agg(ur.user_id), '[]'::json)
             FROM user_restaurants ur
@@ -92,8 +100,9 @@ export class OrderRepository {
           ) as items
         FROM orders o
         LEFT JOIN order_items oi ON o.id = oi.order_id
+        LEFT JOIN restaurants r ON r.id = o.restaurant_id
         WHERE o.id = $1
-        GROUP BY o.id
+        GROUP BY o.id, r.name
       `;
       const result = await client.query(query, [orderId]);
       if (result.rows.length === 0) return null;
@@ -103,7 +112,16 @@ export class OrderRepository {
         id: row.id,
         userId: row.user_id,
         customerId: row.user_id,
-        driverId: row.delivery?.driverId ?? null,
+        driverId: row.driver_id ?? row.delivery?.driverId ?? null,
+        serviceType: row.service_type || 'FOOD',
+        cityId: row.city_id ?? null,
+        pickup: point(row.pickup_lat, row.pickup_lng),
+        dropoff: point(row.dropoff_lat, row.dropoff_lng),
+        distanceM: row.distance_m ?? null,
+        surgeMultiplier: row.surge_multiplier == null ? 1 : Number(row.surge_multiplier),
+        stuck: !!row.stuck,
+        paymentMethod: row.payment_method ?? null,
+        restaurantName: row.restaurant_name ?? null,
         merchantUserIds: row.merchant_user_ids || [],
         merchantAcceptedAt: row.merchant_accepted_at,
         paymentStatus: row.payment_status,
@@ -146,7 +164,9 @@ export class OrderRepository {
 
   async findByIdForUpdate(trx, orderId) {
     const result = await trx.query(
-      `SELECT id, status, total, payment_method, payment_status, inventory_status, merchant_accepted_at
+      `SELECT id, user_id, restaurant_id, status, total, delivery_fee, payment_method, payment_status,
+              inventory_status, merchant_accepted_at, service_type, city_id, pickup_lat, pickup_lng,
+              dropoff_lat, dropoff_lng, driver_id, dispatch_fencing_token, surge_multiplier, stuck
        FROM orders WHERE id = $1 FOR UPDATE`,
       [orderId],
     );
@@ -155,7 +175,7 @@ export class OrderRepository {
 
   async markMerchantAccepted(trx, orderId) {
     await trx.query(
-      `UPDATE orders SET merchant_accepted_at = COALESCE(merchant_accepted_at, NOW()), updated_at = NOW() WHERE id = $1`,
+      `UPDATE orders SET merchant_accepted_at = COALESCE(merchant_accepted_at, NOW()), search_started_at = NOW(), updated_at = NOW() WHERE id = $1`,
       [orderId],
     );
   }
@@ -168,10 +188,75 @@ export class OrderRepository {
     ]);
   }
 
+  /** Dispatch-owned columns. driverId: undefined keeps, null clears. Caller holds the row lock. */
+  async setDispatch(trx, orderId, { driverId, fencingToken, searchStarted, stuck } = {}) {
+    const sets = [];
+    const vals = [orderId];
+    const add = (col, v) => {
+      vals.push(v);
+      sets.push(`${col} = $${vals.length}`);
+    };
+    if (driverId !== undefined) add('driver_id', driverId);
+    if (fencingToken != null) add('dispatch_fencing_token', fencingToken);
+    if (stuck !== undefined) add('stuck', stuck);
+    if (searchStarted) sets.push('search_started_at = NOW()');
+    if (!sets.length) return;
+    await trx.query(`UPDATE orders SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1`, vals);
+  }
+
+  async createRideOrder(trx, o) {
+    const { rows } = await trx.query(
+      `INSERT INTO orders (
+         user_id, restaurant_id, service_type, status, subtotal, delivery_fee, tax, discount, total,
+         currency, payment_method, payment_status, inventory_status, city_id,
+         pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, distance_m, surge_multiplier, search_started_at
+       ) VALUES ($1, NULL, 'RIDE', 'CREATED', $2, $2, 0, 0, $2, 'VND', 'cash', 'COD_PENDING', 'NONE',
+                 $3, $4, $5, $6, $7, $8, $9, NOW())
+       RETURNING id`,
+      [
+        o.userId,
+        o.fareVnd,
+        o.cityId,
+        o.pickup.lat,
+        o.pickup.lng,
+        o.dropoff.lat,
+        o.dropoff.lng,
+        o.distanceM,
+        o.surgeMultiplier,
+      ],
+    );
+    return rows[0].id;
+  }
+
+  /** Orders waiting for a driver, shaped for the dispatch-service poller. */
+  async findSearching() {
+    const { rows } = await pool.query(
+      `SELECT o.id, o.city_id, o.service_type, o.pickup_lat, o.pickup_lng, o.dropoff_lat,
+              o.dropoff_lng, o.distance_m, o.delivery_fee, o.total, o.payment_method,
+              o.search_started_at, r.name AS restaurant_name
+       FROM orders o LEFT JOIN restaurants r ON r.id = o.restaurant_id
+       WHERE o.status = 'SEARCHING_DRIVER'
+       ORDER BY o.search_started_at NULLS LAST`,
+    );
+    return rows.map((o) => ({
+      orderId: o.id,
+      cityId: o.city_id,
+      serviceType: o.service_type,
+      pickup: point(o.pickup_lat, o.pickup_lng),
+      dropoff: point(o.dropoff_lat, o.dropoff_lng),
+      distanceM: o.distance_m,
+      fareVnd: Number(o.service_type === 'RIDE' ? o.total : o.delivery_fee),
+      cashVnd: isCash(o.payment_method) ? Number(o.total) : 0,
+      restaurantName: o.restaurant_name ?? null,
+      searchStartedAtMs: o.search_started_at ? new Date(o.search_started_at).getTime() : null,
+    }));
+  }
+
   async getAllOrders({ status, page = 1, limit = 50 } = {}) {
     const offset = (page - 1) * limit;
     let query = `
-      SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt", updated_at as "updatedAt"
+      SELECT id, user_id as "userId", restaurant_id as "restaurantId", status, total, merchant_accepted_at as "merchantAcceptedAt", created_at as "createdAt", updated_at as "updatedAt",
+        service_type as "serviceType", city_id as "cityId", driver_id as "driverId", stuck
       FROM orders
     `;
     const params = [];

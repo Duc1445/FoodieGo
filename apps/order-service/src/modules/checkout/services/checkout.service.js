@@ -5,6 +5,8 @@ import { PricingService } from '../../pricing/pricing.service.js';
 import { OrderStatus } from '../state/order.state.js';
 import { ValidationError, ConflictError } from '@foodiego/core';
 import promotionService from '../../../services/promotion.service.js';
+import redis from '../../../config/redis.js';
+import { deliveryFeeFor } from '../../pricing/delivery-fee.js';
 
 const checkoutRepo = new CheckoutRepository();
 const cartService = new CartService();
@@ -58,13 +60,14 @@ export class CheckoutService {
       cart.restaurant_id,
       traceId,
     );
+    // Delivery fee: OSM road distance x city tariff x surge. The pricing pipeline then applies
+    // the free-delivery threshold, so promotions keep working as before.
+    const address = addressId ? await checkoutRepo.getAddress(userId, addressId) : null;
+    const trip = await deliveryFeeFor({ restaurant: restaurantDetails, address, redis });
     const pricingContext = pricingService.calculatePricing(
       cart.items,
       menuItems,
-      {
-        id: cart.restaurant_id,
-        delivery_fee: restaurantDetails?.delivery_fee ?? 15000,
-      },
+      { id: cart.restaurant_id, delivery_fee: trip.deliveryFee },
       { id: addressId },
     );
 
@@ -108,6 +111,11 @@ export class CheckoutService {
       paymentMethod,
       addressId,
       idempotencyKey,
+      cityId: trip.cityId,
+      pickup: trip.pickup,
+      dropoff: trip.dropoff,
+      distanceM: trip.distanceM,
+      surgeMultiplier: trip.surgeMultiplier,
     };
 
     // 7. Execute transaction: order creation + outbox event emission

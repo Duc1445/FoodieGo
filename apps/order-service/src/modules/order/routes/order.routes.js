@@ -29,6 +29,7 @@ router.post(
   authorize('merchant', 'admin'),
   controller.merchantReject.bind(controller),
 );
+router.post('/:id/driver-status', authorize('driver'), controller.driverStatus.bind(controller));
 router.post('/:id/cancel', authorize('customer'), controller.cancelOrder.bind(controller));
 router.patch(
   '/:id/status',

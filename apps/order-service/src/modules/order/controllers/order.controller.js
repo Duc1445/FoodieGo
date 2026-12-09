@@ -108,18 +108,10 @@ export class OrderController {
         result = order;
       } else if (role === 'driver') {
         // Driver can view an order if they have a delivery assigned for it
-        const { rows: deliveryRows } = await pool.query(
-          `SELECT driver_id FROM delivery WHERE order_id = $1 LIMIT 1`,
-          [orderId],
-        );
-        const delivery = deliveryRows[0];
-        if (!delivery) {
-          throw new NotFoundError('No delivery found for this order');
-        }
-        if (delivery.driver_id !== userId) {
+        result = await orderService.getOrderDetail(orderId, null); // bypass user id check
+        if (result.driverId !== userId) {
           throw new AuthorizationError('You are not the assigned driver for this order');
         }
-        result = await orderService.getOrderDetail(orderId, null); // bypass user id check
       } else {
         // Customer: check ownership
         result = await withSpan('OrderController.getOrderDetail', async (span) => {
@@ -128,6 +120,15 @@ export class OrderController {
         });
       }
       return successResponse(res, result, 'Order detail retrieved successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async driverStatus(req, res, next) {
+    try {
+      const result = await orderService.driverStatus(req.params.id, req.user.id, req.body?.status);
+      return successResponse(res, result, 'Order status updated');
     } catch (error) {
       next(error);
     }

@@ -37,6 +37,14 @@ router.get(
   adminController.getOrderDetails,
 );
 
+// A PICKED_UP order that went wrong: mark delivered, or cancel with a reason.
+router.post(
+  '/admin/orders/:id/resolve',
+  param('id').isUUID().withMessage('Order ID must be a valid UUID'),
+  validate,
+  adminController.resolveOrder,
+);
+
 // Stats
 router.get('/admin/stats', adminController.getStats);
 

@@ -14,6 +14,7 @@ import promotionRoutes from './routes/promotion.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import supportRoutes from './modules/support/support.routes.js';
 import { createInternalRouter } from './routes/internal.routes.js';
+import { createRideRouter } from './modules/ride/ride.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -42,6 +43,7 @@ ordersRouter.use('/', orderRoutes);
 
 app.use('/internal', createInternalRouter());
 app.use('/api/v1/cart', cartRoutes);
+app.use('/api/v1/rides', createRideRouter());
 app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/delivery', deliveryRoutes);
 app.use('/api/v1/promotions', promotionRoutes);

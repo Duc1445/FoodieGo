@@ -1,10 +1,13 @@
 import { OrderRepository } from '../repositories/order.repository.js';
 import { NotFoundError, AuthorizationError, ConflictError, ValidationError } from '@foodiego/core';
 import { EventFactory, eventValidator } from '@foodiego/contracts';
-import { OrderStateMachine, OrderStatus } from '../../checkout/state/order.state.js';
+import { OrderStateMachine, OrderStatus, isCash } from '../../checkout/state/order.state.js';
 import * as deliveryRepository from '../../delivery/repositories/delivery.repository.js';
 import { CheckoutRepository } from '../../checkout/repositories/checkout.repository.js';
 import pool from '../../../config/database.js';
+import { httpError } from '../../../config/http-error.js';
+import { incOrderStatus } from '../../../config/metrics.js';
+import { publishOrderStatus } from '../../../config/realtime.js';
 import { context as otelContext, propagation } from '@opentelemetry/api';
 
 const orderRepository = new OrderRepository();
@@ -12,7 +15,11 @@ const checkoutRepo = new CheckoutRepository();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DEAD = new Set([OrderStatus.CANCELLED, OrderStatus.FAILED]);
-const ACTOR_ROLES = new Set(['system', 'merchant', 'admin', 'driver', 'customer']);
+const ACTOR_ROLES = new Set(['system', 'merchant', 'admin', 'driver', 'customer', 'dispatcher']);
+const RIDE_CANCELLABLE = new Set([OrderStatus.SEARCHING_DRIVER, OrderStatus.ASSIGNED]);
+const DELIVERY_ROW = { PICKED_UP: 'picked_up', DELIVERED: 'delivered' };
+const pt = (lat, lng) =>
+  lat == null || lng == null ? null : { lat: Number(lat), lng: Number(lng) };
 
 function extractTraceMetadata(event) {
   return {
@@ -61,29 +68,66 @@ export class OrderService {
       driverId: o.driverId,
       restaurantId: o.restaurantId,
       merchantAcceptedAt: o.merchantAcceptedAt ?? null,
-      merchantUserIds: o.merchantUserIds,
+      merchantUserIds: o.serviceType === 'RIDE' ? [] : o.merchantUserIds,
+      serviceType: o.serviceType,
+      cityId: o.cityId,
+      pickup: o.pickup,
+      dropoff: o.dropoff,
+      userId: o.userId,
+      distanceM: o.distanceM,
+      deliveryFee: Number(o.deliveryFee),
+      total: Number(o.total),
+      paymentMethod: o.paymentMethod,
+      restaurantName: o.restaurantName,
     };
+  }
+
+  /** Who may watch an order live (realtime-gateway). */
+  async getParticipants(orderId) {
+    const o = await orderRepository.findOrderDetailById(orderId);
+    return o ? { orderId: o.id, userId: o.userId, driverId: o.driverId } : null;
+  }
+
+  listSearching() {
+    return orderRepository.findSearching();
   }
 
   /** Runs fn inside the caller's transaction, or opens (and commits) its own. */
   async _inTx(trx, fn) {
     if (trx) return fn(trx);
     const client = await pool.connect();
+    client.__afterCommit = [];
     try {
       await client.query('BEGIN');
       const out = await fn(client);
       await client.query('COMMIT');
+      for (const cb of client.__afterCommit) cb();
       return out;
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
     } finally {
+      client.__afterCommit = null;
       client.release();
     }
   }
 
+  /** Runs cb once the transaction has committed (cb must never throw). */
+  _afterCommit(tx, cb) {
+    if (tx.__afterCommit) tx.__afterCommit.push(cb);
+    // ponytail: caller owns the commit (saga consumers); assume it lands within 100 ms.
+    else setTimeout(cb, 100).unref?.();
+  }
+
   async changeOrderStatus(orderId, newStatus, context = {}, outboxEvent = null, trx = null) {
-    const { role = 'system', actorId = null, actionType = null, reason = null } = context;
+    const {
+      role = 'system',
+      actorId = null,
+      actionType = null,
+      reason = null,
+      fencingToken = null,
+      driverId = null,
+    } = context;
 
     if (!ACTOR_ROLES.has(role)) {
       throw new AuthorizationError('Unknown actor role');
@@ -95,11 +139,19 @@ export class OrderService {
         throw new NotFoundError('Order not found');
       }
 
+      // Fenced write: a dispatcher holding an older token lost the race (checked under the row lock).
+      if (
+        fencingToken != null &&
+        Number(order.dispatch_fencing_token ?? 0) >= Number(fencingToken)
+      ) {
+        throw httpError(409, 'STALE_FENCING_TOKEN', 'A newer dispatch decision already exists');
+      }
+
       const machine = new OrderStateMachine(order.status);
       const verdict = machine.verdict(newStatus, role);
       if (!verdict.allowed) {
         if (verdict.code === 'FORBIDDEN_ROLE') throw new AuthorizationError(verdict.message);
-        throw new ConflictError(verdict.message);
+        throw httpError(409, verdict.code, verdict.message);
       }
 
       await checkoutRepo.updateOrderStatus(
@@ -114,13 +166,66 @@ export class OrderService {
         reason && String(reason),
       );
 
+      // Dispatch-owned columns: who drives, the fencing token, when the search (re)started.
+      const assigning = newStatus === OrderStatus.ASSIGNED && driverId;
+      const requeue =
+        order.status === OrderStatus.ASSIGNED && newStatus === OrderStatus.SEARCHING_DRIVER;
+      const nextDriver = assigning ? driverId : requeue ? null : undefined;
+      if (nextDriver !== undefined || fencingToken != null) {
+        await orderRepository.setDispatch(tx, orderId, {
+          driverId: nextDriver,
+          fencingToken,
+          searchStarted: requeue,
+        });
+      }
+      if (assigning) await deliveryRepository.createAssigned(orderId, driverId, tx);
+      if (requeue) await deliveryRepository.removeByOrder(orderId, tx);
+
+      const serviceType = order.service_type || 'FOOD';
+      const currentDriver = nextDriver === undefined ? order.driver_id : nextDriver;
+      const dropoff = pt(order.dropoff_lat, order.dropoff_lng);
       await this._emit(tx, 'OrderStatusChanged', {
         orderId,
         fromState: order.status,
         toState: newStatus,
         actorRole: role.toUpperCase(),
         ...(reason ? { reason: String(reason) } : {}),
+        serviceType,
+        ...(order.city_id ? { cityId: order.city_id } : {}),
+        ...(currentDriver ? { driverId: currentDriver } : {}),
+        ...(dropoff ? { dropoffLat: dropoff.lat, dropoffLng: dropoff.lng } : {}),
       });
+
+      // Cash is collected by the driver at hand-over; payment-service records it.
+      if (newStatus === OrderStatus.DELIVERED && isCash(order.payment_method)) {
+        await this._emit(tx, 'CashCollected', {
+          orderId,
+          amount: Number(order.total),
+          currency: 'VND',
+          driverId: String(currentDriver || actorId || ''),
+        });
+      }
+      // Goods already picked up are not returned to stock.
+      if (order.status === OrderStatus.PICKED_UP && newStatus === OrderStatus.CANCELLED) {
+        await this._learn(tx, order, 'inventory_status', 'RESERVED', 'CONSUMED');
+      }
+
+      incOrderStatus(newStatus, serviceType);
+      const watchers = [...new Set([order.driver_id, currentDriver].filter(Boolean))];
+      this._afterCommit(tx, () =>
+        publishOrderStatus(
+          {
+            orderId,
+            cityId: order.city_id ?? null,
+            serviceType,
+            from: order.status,
+            to: newStatus,
+            ...(currentDriver ? { driverId: currentDriver } : {}),
+            pickup: pt(order.pickup_lat, order.pickup_lng),
+          },
+          watchers,
+        ),
+      );
 
       // Accepted means sold: the reservation must no longer expire back into the stock.
       if (newStatus === OrderStatus.SEARCHING_DRIVER && order.inventory_status === 'RESERVED') {
@@ -145,13 +250,22 @@ export class OrderService {
       }
 
       if (order.status !== OrderStatus.CANCELLED) {
-        // Customer rule: only while CREATED and before the restaurant accepted.
-        if (order.merchant_accepted_at) {
+        const ride = order.service_type === 'RIDE';
+        // Customer rule: food only while CREATED and before the restaurant accepted;
+        // a ride until the driver has the passenger.
+        if (ride && !RIDE_CANCELLABLE.has(order.status) && order.status !== OrderStatus.CREATED) {
+          throw httpError(
+            409,
+            'INVALID_TRANSITION',
+            `Ride can no longer be cancelled in state ${order.status}`,
+          );
+        }
+        if (!ride && order.merchant_accepted_at) {
           throw Object.assign(new ConflictError('The restaurant already accepted this order'), {
             code: 'MERCHANT_ALREADY_ACCEPTED',
           });
         }
-        if (order.status !== OrderStatus.CREATED) {
+        if (!ride && order.status !== OrderStatus.CREATED) {
           throw Object.assign(
             new ConflictError(`Order can no longer be cancelled in state ${order.status}`),
             {
@@ -199,7 +313,7 @@ export class OrderService {
           },
         );
       }
-      const cod = ['cod', 'cash'].includes(String(order.payment_method || '').toLowerCase());
+      const cod = isCash(order.payment_method);
       if (
         (order.payment_status !== 'AUTHORIZED' && !cod) ||
         order.inventory_status !== 'RESERVED'
@@ -251,6 +365,119 @@ export class OrderService {
     });
   }
 
+  // --- DRIVER / DISPATCH / ADMIN ---
+
+  /** The assigned driver moves their own order to PICKED_UP or DELIVERED. */
+  async driverStatus(orderId, driverId, status) {
+    if (!DELIVERY_ROW[status]) {
+      throw httpError(400, 'INVALID_STATUS', 'status must be PICKED_UP or DELIVERED');
+    }
+    return this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      if (!order.driver_id || order.driver_id !== driverId) {
+        throw httpError(403, 'NOT_YOUR_ORDER', 'This order belongs to another driver');
+      }
+      if (order.status === status) return { id: orderId, status }; // replay
+      await this.changeOrderStatus(
+        orderId,
+        status,
+        { role: 'driver', actorId: driverId, actionType: 'DRIVER_STATUS' },
+        null,
+        tx,
+      );
+      await deliveryRepository.setStatusByOrder(orderId, DELIVERY_ROW[status], tx);
+      return { id: orderId, status };
+    });
+  }
+
+  /** dispatch-service: SEARCHING_DRIVER -> ASSIGNED, fenced. */
+  async dispatchAssign(orderId, { driverId, fencingToken }) {
+    await this.changeOrderStatus(orderId, OrderStatus.ASSIGNED, {
+      role: 'dispatcher',
+      actionType: 'DISPATCH_ASSIGN',
+      driverId,
+      fencingToken,
+    });
+    return this.getOrderDetail(orderId, null);
+  }
+
+  /** dispatch-service: SEARCHING_DRIVER -> FAILED (search timed out), fenced. */
+  async dispatchFail(orderId, { reason, fencingToken }) {
+    await this._inTx(null, async (tx) => {
+      const why = String(reason || 'NO_DRIVER_FOUND');
+      await this.changeOrderStatus(
+        orderId,
+        OrderStatus.FAILED,
+        { role: 'dispatcher', actionType: 'DISPATCH_FAIL', reason: why, fencingToken },
+        null,
+        tx,
+      );
+      await this._emit(tx, 'OrderFailed', { orderId, reason: why });
+    });
+    return this.getOrderDetail(orderId, null);
+  }
+
+  /** dispatch-service: ASSIGNED -> SEARCHING_DRIVER (driver released or went silent), fenced. */
+  async dispatchRequeue(orderId, { reason, fencingToken }) {
+    await this.changeOrderStatus(orderId, OrderStatus.SEARCHING_DRIVER, {
+      role: 'dispatcher',
+      actionType: 'DISPATCH_REQUEUE',
+      reason: String(reason || 'REQUEUED'),
+      fencingToken,
+    });
+    return this.getOrderDetail(orderId, null);
+  }
+
+  /** Marks a PICKED_UP order that took too long; admin resolves it. Idempotent. */
+  async flagStuck(orderId) {
+    await this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      if (order.status !== OrderStatus.PICKED_UP) {
+        throw httpError(
+          409,
+          'INVALID_TRANSITION',
+          `Only PICKED_UP orders get flagged, not ${order.status}`,
+        );
+      }
+      await orderRepository.setDispatch(tx, orderId, { stuck: true });
+    });
+    return this.getOrderDetail(orderId, null);
+  }
+
+  /** Admin closes a stuck PICKED_UP order: delivered, or cancelled with a reason. */
+  async resolveStuck(orderId, { action, reason }, adminId) {
+    if (action !== 'DELIVERED' && action !== 'CANCELLED') {
+      throw httpError(400, 'INVALID_ACTION', 'action must be DELIVERED or CANCELLED');
+    }
+    if (action === 'CANCELLED' && !String(reason || '').trim()) {
+      throw httpError(400, 'REASON_REQUIRED', 'A reason is required to cancel');
+    }
+    await this._inTx(null, async (tx) => {
+      const order = await orderRepository.findByIdForUpdate(tx, orderId);
+      if (!order) throw new NotFoundError('Order not found');
+      if (order.status !== OrderStatus.PICKED_UP) {
+        throw httpError(
+          409,
+          'INVALID_TRANSITION',
+          `Only PICKED_UP orders can be resolved, not ${order.status}`,
+        );
+      }
+      const why = String(reason || 'RESOLVED_BY_ADMIN');
+      await this.changeOrderStatus(
+        orderId,
+        action,
+        { role: 'admin', actorId: adminId, actionType: 'ADMIN_RESOLVE', reason: why },
+        null,
+        tx,
+      );
+      await orderRepository.setDispatch(tx, orderId, { stuck: false });
+      if (action === 'CANCELLED') await this._emit(tx, 'OrderCancelled', { orderId, reason: why });
+    });
+    return this.getOrderDetail(orderId, null);
+  }
+
   // --- SAGA CONSUMERS ---
 
   async _lock(trx, event) {
@@ -288,11 +515,12 @@ export class OrderService {
         );
       }
       // Nobody should be offered a dead order.
-      await trx.query(`DELETE FROM delivery WHERE order_id = $1 AND status = 'waiting'`, [orderId]);
-    } else if (order.status === OrderStatus.SEARCHING_DRIVER) {
-      // Dispatch: a 'waiting' delivery is what drivers see and accept.
-      await deliveryRepository.create(orderId, trx);
+      await trx.query(
+        `DELETE FROM delivery WHERE order_id = $1 AND status IN ('waiting', 'accepted')`,
+        [orderId],
+      );
     }
+    // SEARCHING_DRIVER needs nothing here: dispatch-service polls /internal/dispatch/searching.
   }
 
   async processInventoryReserved(event, trx) {
@@ -301,7 +529,10 @@ export class OrderService {
 
     await this._learn(trx, order, 'inventory_status', 'PENDING', 'RESERVED');
 
-    if (order.status === OrderStatus.CREATED && order.payment_status === 'PENDING') {
+    if (isCash(order.payment_method)) {
+      // Cash on delivery: nothing to authorize; the driver collects at the door.
+      await this._learn(trx, order, 'payment_status', 'PENDING', 'COD_PENDING');
+    } else if (order.status === OrderStatus.CREATED && order.payment_status === 'PENDING') {
       const amount = Number(order.total);
       await this._emit(
         trx,

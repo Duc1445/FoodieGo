@@ -14,6 +14,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 const orderSvc = {
   getOrderDetail: jest.fn().mockResolvedValue({ status: 'ASSIGNED' }),
   changeOrderStatus: jest.fn().mockResolvedValue({}),
+  driverStatus: jest.fn().mockResolvedValue({}),
 };
 jest.unstable_mockModule('../modules/order/services/order.service.js', () => ({
   OrderService: class {
@@ -54,37 +55,28 @@ describe('Delivery Routes', () => {
     expect(res.status).toBe(200);
   });
 
-  it('PATCH /api/v1/delivery/:id/accept - should accept delivery and assign the order', async () => {
-    pool.query.mockResolvedValueOnce({
-      rows: [{ id: deliveryId, order_id: orderId, status: 'waiting' }],
-    });
-    pool.query.mockResolvedValueOnce({ rows: [{ id: deliveryId, status: 'accepted' }] });
+  it('PATCH /api/v1/delivery/:id/accept - self accept was removed: 410 SELF_ACCEPT_REMOVED', async () => {
     const res = await request(app)
       .patch(`/api/v1/delivery/${deliveryId}/accept`)
       .set('Authorization', `Bearer ${driverToken}`);
-    expect(res.status).toBe(200);
-    expect(orderSvc.changeOrderStatus).toHaveBeenCalledWith(
-      orderId,
-      'ASSIGNED',
-      expect.objectContaining({ role: 'driver' }),
-    );
+    expect(res.status).toBe(410);
+    expect(res.body.code).toBe('SELF_ACCEPT_REMOVED');
   });
 
-  it('PATCH /api/v1/delivery/:id/accept - should return 404 if not found', async () => {
-    pool.query.mockResolvedValueOnce({ rows: [] });
+  it('GET /api/v1/delivery?status=waiting - removed too', async () => {
     const res = await request(app)
-      .patch(`/api/v1/delivery/${deliveryId}/accept`)
+      .get('/api/v1/delivery?status=waiting')
       .set('Authorization', `Bearer ${driverToken}`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(410);
+    expect(res.body.code).toBe('SELF_ACCEPT_REMOVED');
   });
 
   it('PATCH /api/v1/delivery/:id/status - picked_up then delivered drive PICKED_UP / DELIVERED', async () => {
-    for (const [status, target, orderStatus] of [
-      ['picked_up', 'PICKED_UP', 'ASSIGNED'],
-      ['delivered', 'DELIVERED', 'PICKED_UP'],
+    for (const [status, target] of [
+      ['picked_up', 'PICKED_UP'],
+      ['delivered', 'DELIVERED'],
     ]) {
-      orderSvc.changeOrderStatus.mockClear();
-      orderSvc.getOrderDetail.mockResolvedValue({ status: orderStatus });
+      orderSvc.driverStatus.mockClear();
       pool.query.mockResolvedValueOnce({
         rows: [{ id: deliveryId, order_id: orderId, status: 'x' }],
       });
@@ -94,10 +86,10 @@ describe('Delivery Routes', () => {
         .set('Authorization', `Bearer ${driverToken}`)
         .send({ status });
       expect(res.status).toBe(200);
-      expect(orderSvc.changeOrderStatus).toHaveBeenCalledWith(
+      expect(orderSvc.driverStatus).toHaveBeenCalledWith(
         orderId,
+        '123e4567-e89b-12d3-a456-426614174003',
         target,
-        expect.objectContaining({ role: 'driver' }),
       );
     }
   });

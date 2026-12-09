@@ -22,14 +22,14 @@ test('flow 9: stuck PICKED_UP orders handled with the two admin buttons', async 
     ids.push(orderId);
     if (i === 0) {
       // time-accelerate the first order: pretend it was picked up 61 minutes ago, keep the driver "alive".
-      sh(`docker exec foodiego-redis redis-cli HSET gf:drv:${driverId} phaseAtMs ${Date.now() - 61 * 60_000}`);
+      sh(`docker exec foodiego-redis redis-cli -a redis123 --no-auth-warning HSET gf:drv:${driverId} phaseAtMs ${Date.now() - 61 * 60_000}`);
       await until(async () => ((await snap(adminTok)).stuck ?? []).includes(orderId) || null, 90_000, 2000, 'order flagged stuck by the dispatch sweeper');
       // free the driver for the second order: mark delivered path is the admin's job, so use another driver hash trick below.
-      sh(`docker exec foodiego-redis redis-cli HSET gf:drv:${driverId} status AVAILABLE orderId '' phase ''`);
+      sh(`docker exec foodiego-redis redis-cli -a redis123 --no-auth-warning HSET gf:drv:${driverId} status AVAILABLE orderId '' phase ''`);
     }
   }
   flow.note('time acceleration: HSET gf:drv:<driver> phaseAtMs <now-61min>, then the real sweepStuck pass flags the order (every 30 s)');
-  sh(`docker exec foodiego-redis redis-cli HSET gf:drv:${driverId} phaseAtMs ${Date.now() - 62 * 60_000} status BUSY orderId ${ids[1]} phase PICKED_UP`);
+  sh(`docker exec foodiego-redis redis-cli -a redis123 --no-auth-warning HSET gf:drv:${driverId} phaseAtMs ${Date.now() - 62 * 60_000} status BUSY orderId ${ids[1]} phase PICKED_UP`);
   await until(async () => ((await snap(adminTok)).stuck ?? []).includes(ids[1]) || null, 90_000, 2000, 'second order flagged');
 
   const adm = await flow.actor('main');

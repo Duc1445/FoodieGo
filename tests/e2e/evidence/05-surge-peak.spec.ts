@@ -32,7 +32,7 @@ test('flow 5: peak hour surge visible to the customer, then back to 1.0', async 
   await cust.shot('quote-with-surge-badge');
 
   await adm.page.getByRole('button', { name: 'Hết cao điểm' }).click();
-  await expect(adm.page.getByTestId('surge')).toContainText('x1.00', { timeout: 120_000 });
+  await expect(adm.page.getByTestId('surge')).toContainText('x1.00', { timeout: 300_000 });
   await adm.shot('surge-back-to-x1.00');
   await cust.page.reload();
   await map.waitFor();

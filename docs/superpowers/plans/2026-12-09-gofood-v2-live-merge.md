@@ -611,7 +611,7 @@ Mỗi task chỉ sửa file của mình. App mới theo khuôn `apps/inventory-s
   - Gateway nhận thêm env `LOCATION_SERVICE_URL=http://location-service:3007`, `DISPATCH_SERVICE_URL=http://dispatch-1:3008`. Muốn cân tải sang cả hai thì đặt alias mạng `dispatch` cho cả hai container rồi trỏ `http://dispatch:3008`.
   - Bind-mount `./config:/app/config` cho location, dispatch ×2 và driver-bot.
   - Bind-mount `./scripts/demo/data/v1/sim-accounts.json` cho driver-bot.
-  - Đặt `DEMO_MODE=true`.
+  - Đặt `DEMO_MODE=true`. Container `driver-bot` chạy mặc định với `BOTS_DANANG=0` và `BOTS_HUE=0`. Admin thêm bot bằng nút `bots`.
   - Web nhận build arg `VITE_REALTIME_URL=ws://localhost:3009` và `VITE_DEMO_MODE=true`.
   - Cả order-service và location-service đều nhận `CITIES_FILE`.
 - [ ] **Step 4: Chạy `docker compose config -q`.** Kỳ vọng: exit 0.
@@ -647,6 +647,36 @@ Mỗi task chỉ sửa file của mình. App mới theo khuôn `apps/inventory-s
 - [ ] **Step 2: Kiểm tra tĩnh.** `node --check` cho các file `.mjs` mới và `playwright test --list`. Kỳ vọng: exit 0. Test chạy thật nằm ở Task 12.
 - [ ] **Step 3: Commit.** `test(e2e): live dispatch, rides, surge, offline, failover, authz`.
 
+
+### Task 13: Prometheus và Grafana
+
+**Files:**
+- Modify: `docker-compose.yml` (bật `prometheus` và `grafana`, đổi cổng host nếu đụng)
+- Modify: `infrastructure/prometheus/prometheus.yml` hoặc vị trí config hiện có
+- Create: `infrastructure/grafana/dashboards/gofood-live.json`, cùng provisioning datasource và dashboard nếu chưa có
+
+**Interfaces:**
+- Consumes: `/metrics` của location (`location_pings_total{result}`, `drivers_online{city}`), dispatch (`dispatch_errors_total{loop}`, `offers_total{result}`, `dispatch_reclaims_total`, `surge_multiplier{city}`, `dispatch_queue_depth{city}`), realtime (`ws_clients{role}`, `ws_messages_total`), order-service (`orders_status_total{to,service_type}`). Các task 4 đến 7 phải xuất đúng những tên metric này.
+
+- [ ] **Step 1:** Prometheus scrape gateway, order, location, dispatch-1, dispatch-2 và realtime mỗi 5 giây.
+- [ ] **Step 2:** Dashboard có các panel: tài xế online theo thành phố, ping mỗi giây, lời mời theo kết quả, hệ số tăng giá, độ dài hàng đợi, lỗi và số lần reclaim của dispatch, số kết nối WebSocket, đơn theo trạng thái.
+- [ ] **Step 3:** Chạy `docker compose config -q` rồi commit với message `feat(observability): prometheus scrape and GoFood Live dashboard`.
+
+### Task 14: VNPay sandbox thay cổng giả lập
+
+**Files:**
+- Create: `apps/payment-service/src/providers/vnpay.provider.js`, cùng test
+- Modify: luồng tạo thanh toán của payment-service, `CheckoutPage.tsx`, route return `/payment/vnpay-return` trên web
+
+**Interfaces:**
+- `createPaymentUrl({orderId, amount, ipAddr, returnUrl}) → url`: ký HMAC-SHA512, sắp xếp tham số theo thứ tự chữ cái, `vnp_Version=2.1.0`, `vnp_Command=pay`, `vnp_CurrCode=VND`, `vnp_Amount=amount*100`.
+- `verifyReturn(query) → {ok, orderId, responseCode}`.
+- `queryTransaction(orderId) → status`.
+- Khi có đủ `VNP_TMN_CODE` và `VNP_HASH_SECRET`: thẻ đi qua VNPay, kết quả xác nhận thì phát `PaymentAuthorized`. Khi thiếu khóa: web ẩn lựa chọn thẻ và ví, và mock gateway bị tắt hẳn ở production.
+
+- [ ] **Step 1:** Viết test. Chữ ký dùng vector tính bằng Node crypto với secret thử. Return có chữ ký sai thì `ok:false`. Mã phản hồi `00` thì phát `PaymentAuthorized`.
+- [ ] **Step 2:** Cài đặt, chạy test, rồi commit với message `feat(payment): VNPay sandbox provider`.
+
 ### Task 12: dựng stack và chạy toàn bộ (main Claude điều phối, cần Docker Desktop)
 
 - [ ] **Step 1:** Chạy `docker compose up -d --build` rồi `pnpm demo:reset`. Kỳ vọng: mọi container healthy. `GET :3000/health` và `:3007/:3008/:3009 /health` đều 200.
@@ -663,6 +693,6 @@ Mỗi task chỉ sửa file của mình. App mới theo khuôn `apps/inventory-s
 ## Thứ tự chạy và review
 1. Đợt A: Task 1 và Task 2 song song (Sonnet medium).
 2. Đợt B: Task 3 đến Task 9 song song (Sonnet medium). Sau mỗi task, main Claude xem nhanh diff và test.
-3. Đợt C: Task 10 và Task 11 song song, sau đó Task 12.
+3. Đợt C: Task 10, 11, 13, 14 song song, sau đó Task 12.
 4. Một Sonnet (low) review toàn nhánh so với spec, plan và Review Focus.
 5. Main Claude review cuối, sửa lỗi, rồi chạy lại Task 12, Step 2.

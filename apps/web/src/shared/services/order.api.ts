@@ -20,6 +20,14 @@ export interface OrderDetail {
   total: number;
   createdAt: string;
   items: OrderItem[];
+  serviceType?: 'FOOD' | 'RIDE';
+  pickup?: { lat: number; lng: number } | null;
+  dropoff?: { lat: number; lng: number } | null;
+  driverId?: string | null;
+  cityId?: string;
+  distanceM?: number | null;
+  surgeMultiplier?: number | null;
+  stuck?: boolean;
   paymentMethod?: string;
   paymentStatus?: string;
   promotions?: { code: string; type: string; value: number; amount: number }[];

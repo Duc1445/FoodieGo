@@ -3,10 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { DeliveryAPI, DRIVER_DELIVERIES_QUERY_KEY } from '../../shared/services/delivery.api';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { Truck, CheckCircle, DollarSign } from 'lucide-react';
+import { useState } from 'react';
+import { OnlineToggle } from '../components/OnlineToggle';
+import { TestDrivePanel } from '../components/TestDrivePanel';
+import { useDriverGps } from '../hooks/useDriverGps';
 import { formatVnd } from '../../shared/constants/pricing';
 
 export function DriverDashboardPage() {
   const user = useAuthStore((state) => state.getUser('driver'));
+  const [online, setOnline] = useState(false);
+  const [driving, setDriving] = useState(false);
+  useDriverGps(online && !driving);
 
   // Fetch all deliveries for this driver to calculate stats
   const { data: stats, isLoading: isLoadingStats } = useQuery({
@@ -33,6 +40,9 @@ export function DriverDashboardPage() {
         <h1 className="text-3xl font-bold text-gray-900">Welcome back, {user?.full_name}</h1>
         <p className="text-gray-500 mt-2">Here's an overview of your deliveries and earnings today.</p>
       </div>
+
+      <OnlineToggle online={online} onChange={setOnline} />
+      {online && <TestDrivePanel onDrivingChange={setDriving} />}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard

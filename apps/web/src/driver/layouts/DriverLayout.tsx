@@ -2,7 +2,8 @@ import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { Button } from '@foodiego/ui';
-import { Truck, MapPin, ClipboardList, Settings, LogOut, History, DollarSign } from 'lucide-react';
+import { OfferModal } from '../components/OfferModal';
+import { Truck, ClipboardList, Settings, LogOut, History, DollarSign } from 'lucide-react';
 
 export function DriverLayout() {
   const user = useAuthStore((state) => state.getUser('driver'));
@@ -26,7 +27,6 @@ export function DriverLayout() {
         <nav className="flex-1 p-4 space-y-2">
           {[
             { to: '/driver', icon: ClipboardList, label: 'Dashboard' },
-            { to: '/driver/available', icon: MapPin, label: 'Available Orders' },
             { to: '/driver/active', icon: Truck, label: 'Active Deliveries' },
             { to: '/driver/history', icon: History, label: 'History' },
             { to: '/driver/earnings', icon: DollarSign, label: 'Earnings' },
@@ -66,6 +66,7 @@ export function DriverLayout() {
         </header>
         <main className="flex-1 overflow-auto p-6 bg-gray-50">
           <Outlet />
+          <OfferModal />
         </main>
       </div>
     </div>

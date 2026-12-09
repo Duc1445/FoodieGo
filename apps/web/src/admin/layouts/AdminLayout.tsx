@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { Button } from '@foodiego/ui';
-import { Shield, Users, LogOut, CheckSquare, Ticket, LifeBuoy, List, BadgePercent } from 'lucide-react';
+import { Shield, Users, LogOut, CheckSquare, Ticket, LifeBuoy, List, BadgePercent, Map as MapIcon } from 'lucide-react';
 
 export function AdminLayout() {
   const user = useAuthStore((state) => state.getUser('admin'));
@@ -17,6 +17,7 @@ export function AdminLayout() {
 
   const navLinks = [
     { to: '/admin', icon: Shield, label: 'Dashboard' },
+    { to: '/admin/live', icon: MapIcon, label: 'Bản đồ trực tiếp' },
     { to: '/admin/users', icon: Users, label: 'Users' },
     { to: '/admin/categories', icon: List, label: 'Categories' },
     { to: '/admin/voucher-approvals', icon: BadgePercent, label: 'Voucher Approval' },

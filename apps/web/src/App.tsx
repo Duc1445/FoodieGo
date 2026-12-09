@@ -23,6 +23,7 @@ const CheckoutPage = lazy(() => import('./customer/pages/CheckoutPage').then(mod
 const OrderSuccessPage = lazy(() => import('./customer/pages/OrderSuccessPage').then(module => ({ default: module.OrderSuccessPage })));
 const MyOrdersPage = lazy(() => import('./customer/pages/MyOrdersPage').then(module => ({ default: module.MyOrdersPage })));
 const OrderDetailPage = lazy(() => import('./customer/pages/OrderDetailPage').then(module => ({ default: module.OrderDetailPage })));
+const RideBookingPage = lazy(() => import('./customer/pages/RideBookingPage').then(module => ({ default: module.RideBookingPage })));
 const ProfilePage = lazy(() => import('./customer/pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const CustomerLogin = lazy(() => import('./customer/pages/auth/Login').then(module => ({ default: module.Login })));
 const CustomerRegister = lazy(() => import('./customer/pages/auth/Register').then(module => ({ default: module.Register })));
@@ -37,6 +38,7 @@ const MerchantRegister = lazy(() => import('./merchant/pages/auth/Register').the
 
 const AdminDashboardPage = lazy(() => import('./admin/pages/AdminDashboardPage').then(module => ({ default: module.AdminDashboardPage })));
 const AdminOrderDetailPage = lazy(() => import('./admin/pages/AdminOrderDetailPage').then(module => ({ default: module.AdminOrderDetailPage })));
+const LiveMapPage = lazy(() => import('./admin/pages/LiveMapPage').then(module => ({ default: module.LiveMapPage })));
 const ApprovalPage = lazy(() => import('./admin/pages/ApprovalPage').then(module => ({ default: module.ApprovalPage })));
 const UserManager = lazy(() => import('./admin/components/UserManager').then(module => ({ default: module.UserManager })));
 
@@ -51,7 +53,6 @@ const DriverOrderDetailPage = lazy(() => import('./driver/pages/DriverOrderDetai
 const DriverLogin = lazy(() => import('./driver/pages/auth/Login').then(module => ({ default: module.Login })));
 const DriverRegister = lazy(() => import('./driver/pages/auth/Register').then(module => ({ default: module.Register })));
 
-const DriverAvailableOrdersPage = lazy(() => import('./driver/pages/DriverAvailableOrdersPage').then(module => ({ default: module.DriverAvailableOrdersPage })));
 const DriverActiveDeliveriesPage = lazy(() => import('./driver/pages/DriverActiveDeliveriesPage').then(module => ({ default: module.DriverActiveDeliveriesPage })));
 const DriverProfilePage = lazy(() => import('./driver/pages/DriverProfilePage').then(module => ({ default: module.DriverProfilePage })));
 const DriverHistoryPage = lazy(() => import('./driver/pages/DriverHistoryPage').then(module => ({ default: module.DriverHistoryPage })));
@@ -92,6 +93,7 @@ const router = createBrowserRouter([
       { path: 'orders/success/:orderId', element: <ProtectedRoute allowedRoles={['customer']}><Suspense fallback={<PageLoader />}><OrderSuccessPage /></Suspense></ProtectedRoute> },
       { path: 'orders', element: <ProtectedRoute allowedRoles={['customer']}><Suspense fallback={<PageLoader />}><MyOrdersPage /></Suspense></ProtectedRoute> },
       { path: 'orders/:id', element: <ProtectedRoute allowedRoles={['customer']}><Suspense fallback={<PageLoader />}><OrderDetailPage /></Suspense></ProtectedRoute> },
+      { path: 'ride', element: <ProtectedRoute allowedRoles={['customer']}><Suspense fallback={<PageLoader />}><RideBookingPage /></Suspense></ProtectedRoute> },
       { path: 'profile', element: <ProtectedRoute allowedRoles={['customer']}><Suspense fallback={<PageLoader />}><ProfilePage /></Suspense></ProtectedRoute> },
     ],
   },
@@ -133,6 +135,7 @@ const router = createBrowserRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, element: <Suspense fallback={<PageLoader />}><AdminDashboardPage /></Suspense> },
+      { path: 'live', element: <Suspense fallback={<PageLoader />}><LiveMapPage /></Suspense> },
       { path: 'orders/:id', element: <Suspense fallback={<PageLoader />}><AdminOrderDetailPage /></Suspense> },
       { path: 'approvals', element: <Suspense fallback={<PageLoader />}><ApprovalPage /></Suspense> },
       { path: 'users', element: <Suspense fallback={<PageLoader />}><UserManager /></Suspense> },
@@ -154,7 +157,6 @@ const router = createBrowserRouter([
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, element: <Suspense fallback={<PageLoader />}><DriverDashboardPage /></Suspense> },
-      { path: 'available', element: <Suspense fallback={<PageLoader />}><DriverAvailableOrdersPage /></Suspense> },
       { path: 'active', element: <Suspense fallback={<PageLoader />}><DriverActiveDeliveriesPage /></Suspense> },
       { path: 'orders/:id', element: <Suspense fallback={<PageLoader />}><DriverOrderDetailPage /></Suspense> },
       { path: 'history', element: <Suspense fallback={<PageLoader />}><DriverHistoryPage /></Suspense> },

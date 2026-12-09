@@ -5,8 +5,8 @@ import { RestaurantAPI } from '../../shared/services/restaurant.api';
 import { Card, CardHeader, CardTitle, CardContent, Badge, Skeleton, Button } from '@foodiego/ui';
 import { Package, ArrowLeft, RefreshCw, AlertCircle, MapPin, Phone, Clock, Navigation } from 'lucide-react';
 import { EmptyState } from '../../shared/components/EmptyState';
-import { OrderStatus } from '@foodiego/platform-sdk/src/order-status';
-import { DeliveryAPI } from '../../shared/services/delivery.api';
+import { driverStatus } from '../../shared/services/live.api';
+import { LiveMap } from '../../shared/components/LiveMap';
 import { getStatusColor, isTerminalStatus, nextDriverStatus } from '../../shared/order-status';
 import { OrderTimeline } from '../../customer/components/OrderTimeline';
 import { OrderChat } from '../../shared/components/OrderChat';
@@ -38,23 +38,9 @@ export function DriverOrderDetailPage() {
     staleTime: 1000 * 60 * 5
   });
 
-  const { data: delivery } = useQuery({
-    queryKey: ['driver-order-delivery', id],
-    queryFn: () => DeliveryAPI.getDeliveryByOrder(id!).catch(() => null),
-    enabled: !!id,
-  });
-
   const actionMutation = useMutation({
-    mutationFn: (action: 'accept' | 'picked_up' | 'delivered') =>
-      action === 'accept'
-        ? DeliveryAPI.acceptDelivery(delivery!.id)
-        : DeliveryAPI.updateDeliveryStatus(delivery!.id, action),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['driver-order', id] });
-      queryClient.invalidateQueries({ queryKey: ['driver-order-delivery', id] });
-      queryClient.invalidateQueries({ queryKey: ['driver-active-deliveries'] });
-      queryClient.invalidateQueries({ queryKey: ['driver-available-orders'] });
-    }
+    mutationFn: (status: 'PICKED_UP' | 'DELIVERED') => driverStatus(id!, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['driver-order', id] }),
   });
 
   const isLoading = isLoadingOrder;
@@ -137,26 +123,21 @@ export function DriverOrderDetailPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
-          {/* Driver actions: ASSIGNED -> PICKED_UP -> DELIVERED (via delivery API) */}
+          {/* Driver actions: ASSIGNED -> PICKED_UP -> DELIVERED (via driver-status API) */}
           <Card>
             <CardHeader>
               <CardTitle>Update Delivery Status</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap gap-2">
-                {order.status === OrderStatus.SEARCHING_DRIVER && delivery?.status === 'waiting' && (
-                  <Button data-testid="driver-accept-button" disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('accept')}>
-                    Accept Order
-                  </Button>
-                )}
                 {nextAction === 'picked_up' && (
-                  <Button data-testid="driver-pickup-button" disabled={actionMutation.isPending || !delivery} onClick={() => actionMutation.mutate('picked_up')}>
-                    Pick Up (PICKED_UP)
+                  <Button data-testid="driver-pickup-button" disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('PICKED_UP')}>
+                    {order.serviceType === 'RIDE' ? 'Đã đón khách' : 'Đã lấy hàng'}
                   </Button>
                 )}
                 {nextAction === 'delivered' && (
-                  <Button data-testid="driver-deliver-button" disabled={actionMutation.isPending || !delivery} onClick={() => actionMutation.mutate('delivered')}>
-                    Mark Delivered
+                  <Button data-testid="driver-deliver-button" disabled={actionMutation.isPending} onClick={() => actionMutation.mutate('DELIVERED')}>
+                    {order.serviceType === 'RIDE' ? 'Đã trả khách' : 'Đã giao'}
                   </Button>
                 )}
                 {actionMutation.isPending && <RefreshCw className="w-4 h-4 animate-spin" />}
@@ -166,6 +147,20 @@ export function DriverOrderDetailPage() {
               </div>
             </CardContent>
           </Card>
+
+          {order.pickup && order.dropoff && (
+            <LiveMap
+              center={[order.pickup.lat, order.pickup.lng]}
+              height={280}
+              markers={[
+                { id: 'pickup', ...order.pickup, kind: 'pickup' },
+                { id: 'dropoff', ...order.dropoff, kind: 'dropoff' },
+              ]}
+            />
+          )}
+          {order.paymentMethod === 'cash' && (
+            <p className="text-lg font-semibold">Thu tiền mặt: {Math.round(order.total).toLocaleString('vi-VN')}đ</p>
+          )}
 
           {/* Restaurant Information */}
           <Card>

@@ -1,0 +1,3 @@
+# Videos and traces live in the GitHub Release (e2e-evidence-*), not in git
+*.webm
+*.zip

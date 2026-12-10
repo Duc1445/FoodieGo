@@ -2,6 +2,7 @@
 Usage: python lint_content.py [files...]   (default: every .md under ../report)
 Exit 1 and print `file:line: term` on any problem.
 """
+import glob
 import re
 import sys
 from pathlib import Path
@@ -27,8 +28,14 @@ def has(text, term):
     return re.search(rf"(?<![\w-]){re.escape(term)}(?![\w])", text) is not None
 
 
-def main(files):
-    bad = []
+def main(args):
+    bad, files = [], []
+    for a in args:
+        hit = sorted(glob.glob(a, recursive=True))
+        files += hit
+        if not hit:
+            bad.append(f"{a}: not found")
+    adr_dirs = set()
     for f in files:
         f = Path(f)
         text = f.read_text(encoding="utf-8")
@@ -38,13 +45,14 @@ def main(files):
         for term in REQUIRED.get(f.name, []):
             if not has(text, term):
                 bad.append(f"{f}:0: missing {term}")
-        if f.parent.name == "adr" and f.name == "ADR-009.md":
-            miss = [i for i in range(1, 10) if not (f.parent / f"ADR-{i:03d}.md").exists()]
-            bad += [f"{f.parent}:0: missing ADR-{i:03d}.md" for i in miss]
-    print("\n".join(bad))
+        if f.parent.name == "adr":
+            adr_dirs.add(f.parent)
+    for d in sorted(adr_dirs):
+        bad += [f"{d}:0: missing ADR-{i:03d}.md" for i in range(1, 10) if not (d / f"ADR-{i:03d}.md").exists()]
+    if bad:
+        print("\n".join(bad))
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:] or [str(p) for p in sorted(REPORT.rglob("*.md"))]
-    sys.exit(main(args))
+    sys.exit(main(sys.argv[1:] or [str(REPORT / "**" / "*.md")]))

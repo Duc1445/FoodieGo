@@ -12,7 +12,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 
 def cell(c):
-    return c.text.replace("\n", " ").replace("|", r"\|").strip()
+    return c.text.replace("\x0b", " ").replace("\n", " ").replace("|", r"\|").strip()
 
 
 def table_md(t):
@@ -55,7 +55,7 @@ def shape_text(shapes, out):
             shape_text(sh.shapes, out)
         elif sh.has_text_frame:
             for para in sh.text_frame.paragraphs:
-                t = "".join(r.text for r in para.runs).strip()
+                t = para.text.replace("\x0b", "\n").strip()
                 if t:
                     out.append(t)
         elif getattr(sh, "has_table", False) and sh.has_table:
@@ -68,7 +68,7 @@ def slides(path):
         lines = []
         shape_text(s.shapes, lines)
         out.append(f"<!-- Slide {i} -->\n" + "\n".join(lines))
-        if s.has_notes_slide:
+        if s.has_notes_slide and s.notes_slide.notes_text_frame is not None:
             n = s.notes_slide.notes_text_frame.text.strip()
             if n:
                 out.append("Notes:\n" + n)

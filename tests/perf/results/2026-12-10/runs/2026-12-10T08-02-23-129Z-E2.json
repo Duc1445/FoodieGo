@@ -1,0 +1,745 @@
+{
+  "experiment": "E2",
+  "outcome": "completed",
+  "endedAt": "2026-12-10T08:02:23.130Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E2",
+      "at": "2026-12-10T07:45:30.678Z"
+    }
+  ],
+  "result": {
+    "target": {
+      "assignedP95Ms": 10000,
+      "errorRate": 0.01
+    },
+    "onlineAtStart": 1372,
+    "orders": 800,
+    "durationS": 300,
+    "createErrors": {
+      "ok2xx": 800,
+      "r429": 0,
+      "r4xx": 0,
+      "r5xx": 0,
+      "other": 0,
+      "total": 800
+    },
+    "failed": 0,
+    "unmatched": 0,
+    "errorRate": 0,
+    "firstOfferMs": {
+      "n": 800,
+      "p50": 255,
+      "p95": 840,
+      "p99": 1011,
+      "max": 6253
+    },
+    "assignedMs": {
+      "n": 800,
+      "p50": 4659,
+      "p95": 21202,
+      "p99": 36300,
+      "max": 80299
+    },
+    "surgeTimeline": [
+      {
+        "t": 246,
+        "multiplier": 1
+      },
+      {
+        "t": 249,
+        "multiplier": 1
+      },
+      {
+        "t": 252,
+        "multiplier": 1
+      },
+      {
+        "t": 255,
+        "multiplier": 1
+      },
+      {
+        "t": 258,
+        "multiplier": 1
+      },
+      {
+        "t": 261,
+        "multiplier": 1
+      },
+      {
+        "t": 264,
+        "multiplier": 1
+      },
+      {
+        "t": 267,
+        "multiplier": 1
+      },
+      {
+        "t": 270,
+        "multiplier": 1
+      },
+      {
+        "t": 273,
+        "multiplier": 1
+      },
+      {
+        "t": 276,
+        "multiplier": 1
+      },
+      {
+        "t": 279,
+        "multiplier": 1
+      },
+      {
+        "t": 282,
+        "multiplier": 1
+      },
+      {
+        "t": 285,
+        "multiplier": 1
+      },
+      {
+        "t": 288,
+        "multiplier": 1
+      },
+      {
+        "t": 291,
+        "multiplier": 1
+      },
+      {
+        "t": 294,
+        "multiplier": 1
+      },
+      {
+        "t": 297,
+        "multiplier": 1
+      },
+      {
+        "t": 300,
+        "multiplier": 1
+      },
+      {
+        "t": 303,
+        "multiplier": 1
+      },
+      {
+        "t": 306,
+        "multiplier": 1
+      },
+      {
+        "t": 309,
+        "multiplier": 1
+      },
+      {
+        "t": 312,
+        "multiplier": 1
+      },
+      {
+        "t": 315,
+        "multiplier": 1
+      },
+      {
+        "t": 318,
+        "multiplier": 1
+      },
+      {
+        "t": 321,
+        "multiplier": 1
+      },
+      {
+        "t": 324,
+        "multiplier": 1
+      },
+      {
+        "t": 327,
+        "multiplier": 1
+      },
+      {
+        "t": 330,
+        "multiplier": 1
+      },
+      {
+        "t": 333,
+        "multiplier": 1
+      },
+      {
+        "t": 336,
+        "multiplier": 1
+      },
+      {
+        "t": 339,
+        "multiplier": 1
+      },
+      {
+        "t": 342,
+        "multiplier": 1
+      },
+      {
+        "t": 345,
+        "multiplier": 1
+      },
+      {
+        "t": 348,
+        "multiplier": 1
+      },
+      {
+        "t": 351,
+        "multiplier": 1
+      },
+      {
+        "t": 354,
+        "multiplier": 1
+      },
+      {
+        "t": 357,
+        "multiplier": 1
+      },
+      {
+        "t": 360,
+        "multiplier": 1
+      },
+      {
+        "t": 363,
+        "multiplier": 1
+      },
+      {
+        "t": 366,
+        "multiplier": 1
+      },
+      {
+        "t": 369,
+        "multiplier": 1
+      },
+      {
+        "t": 372,
+        "multiplier": 1
+      },
+      {
+        "t": 375,
+        "multiplier": 1
+      },
+      {
+        "t": 378,
+        "multiplier": 1
+      },
+      {
+        "t": 381,
+        "multiplier": 1
+      },
+      {
+        "t": 384,
+        "multiplier": 1
+      },
+      {
+        "t": 387,
+        "multiplier": 1
+      },
+      {
+        "t": 390,
+        "multiplier": 1
+      },
+      {
+        "t": 393,
+        "multiplier": 1
+      },
+      {
+        "t": 396,
+        "multiplier": 1
+      },
+      {
+        "t": 399,
+        "multiplier": 1
+      },
+      {
+        "t": 402,
+        "multiplier": 1
+      },
+      {
+        "t": 405,
+        "multiplier": 1
+      },
+      {
+        "t": 408,
+        "multiplier": 1
+      },
+      {
+        "t": 411,
+        "multiplier": 1
+      },
+      {
+        "t": 414,
+        "multiplier": 1
+      },
+      {
+        "t": 417,
+        "multiplier": 1
+      },
+      {
+        "t": 420,
+        "multiplier": 1
+      },
+      {
+        "t": 423,
+        "multiplier": 1
+      },
+      {
+        "t": 426,
+        "multiplier": 1
+      },
+      {
+        "t": 429,
+        "multiplier": 1
+      },
+      {
+        "t": 432,
+        "multiplier": 1
+      },
+      {
+        "t": 435,
+        "multiplier": 1
+      },
+      {
+        "t": 438,
+        "multiplier": 1
+      },
+      {
+        "t": 441,
+        "multiplier": 1
+      },
+      {
+        "t": 444,
+        "multiplier": 1
+      },
+      {
+        "t": 447,
+        "multiplier": 1
+      },
+      {
+        "t": 450,
+        "multiplier": 1
+      },
+      {
+        "t": 453,
+        "multiplier": 1
+      },
+      {
+        "t": 456,
+        "multiplier": 1
+      },
+      {
+        "t": 459,
+        "multiplier": 1
+      },
+      {
+        "t": 462,
+        "multiplier": 1
+      },
+      {
+        "t": 465,
+        "multiplier": 1
+      },
+      {
+        "t": 468,
+        "multiplier": 1
+      },
+      {
+        "t": 471,
+        "multiplier": 1
+      },
+      {
+        "t": 474,
+        "multiplier": 1
+      },
+      {
+        "t": 477,
+        "multiplier": 1
+      },
+      {
+        "t": 480,
+        "multiplier": 1
+      },
+      {
+        "t": 483,
+        "multiplier": 1
+      },
+      {
+        "t": 486,
+        "multiplier": 1
+      },
+      {
+        "t": 489,
+        "multiplier": 1
+      },
+      {
+        "t": 492,
+        "multiplier": 1
+      },
+      {
+        "t": 495,
+        "multiplier": 1
+      },
+      {
+        "t": 498,
+        "multiplier": 1
+      },
+      {
+        "t": 501,
+        "multiplier": 1
+      },
+      {
+        "t": 504,
+        "multiplier": 1
+      },
+      {
+        "t": 507,
+        "multiplier": 1
+      },
+      {
+        "t": 510,
+        "multiplier": 1
+      },
+      {
+        "t": 513,
+        "multiplier": 1
+      },
+      {
+        "t": 516,
+        "multiplier": 1
+      },
+      {
+        "t": 519,
+        "multiplier": 1
+      },
+      {
+        "t": 522,
+        "multiplier": 1
+      },
+      {
+        "t": 525,
+        "multiplier": 1
+      },
+      {
+        "t": 528,
+        "multiplier": 1
+      },
+      {
+        "t": 531,
+        "multiplier": 1
+      },
+      {
+        "t": 534,
+        "multiplier": 1
+      },
+      {
+        "t": 537,
+        "multiplier": 1
+      },
+      {
+        "t": 540,
+        "multiplier": 1
+      },
+      {
+        "t": 543,
+        "multiplier": 1
+      },
+      {
+        "t": 546,
+        "multiplier": 1
+      },
+      {
+        "t": 549,
+        "multiplier": 1
+      },
+      {
+        "t": 552,
+        "multiplier": 1
+      },
+      {
+        "t": 556,
+        "multiplier": 1
+      },
+      {
+        "t": 559,
+        "multiplier": 1
+      },
+      {
+        "t": 562,
+        "multiplier": 1
+      },
+      {
+        "t": 565,
+        "multiplier": 1
+      },
+      {
+        "t": 568,
+        "multiplier": 1
+      },
+      {
+        "t": 571,
+        "multiplier": 1
+      },
+      {
+        "t": 574,
+        "multiplier": 1
+      }
+    ],
+    "constrained": {
+      "offlineFraction": 0.8,
+      "orders": 300,
+      "surgeMax": 2.5,
+      "surgeTimeline": [
+        {
+          "t": 13,
+          "multiplier": 2.5
+        },
+        {
+          "t": 16,
+          "multiplier": 2.5
+        },
+        {
+          "t": 19,
+          "multiplier": 2
+        },
+        {
+          "t": 22,
+          "multiplier": 1
+        },
+        {
+          "t": 25,
+          "multiplier": 1
+        },
+        {
+          "t": 28,
+          "multiplier": 1
+        },
+        {
+          "t": 31,
+          "multiplier": 1
+        },
+        {
+          "t": 34,
+          "multiplier": 1
+        },
+        {
+          "t": 37,
+          "multiplier": 1
+        },
+        {
+          "t": 40,
+          "multiplier": 1
+        },
+        {
+          "t": 43,
+          "multiplier": 1
+        },
+        {
+          "t": 46,
+          "multiplier": 1
+        },
+        {
+          "t": 49,
+          "multiplier": 1
+        },
+        {
+          "t": 52,
+          "multiplier": 1
+        },
+        {
+          "t": 55,
+          "multiplier": 1
+        },
+        {
+          "t": 58,
+          "multiplier": 1
+        },
+        {
+          "t": 61,
+          "multiplier": 1
+        },
+        {
+          "t": 64,
+          "multiplier": 1
+        },
+        {
+          "t": 67,
+          "multiplier": 1
+        },
+        {
+          "t": 70,
+          "multiplier": 1
+        },
+        {
+          "t": 73,
+          "multiplier": 1
+        },
+        {
+          "t": 76,
+          "multiplier": 1
+        },
+        {
+          "t": 79,
+          "multiplier": 1
+        },
+        {
+          "t": 82,
+          "multiplier": 1
+        },
+        {
+          "t": 85,
+          "multiplier": 1
+        },
+        {
+          "t": 88,
+          "multiplier": 1
+        },
+        {
+          "t": 91,
+          "multiplier": 1
+        },
+        {
+          "t": 94,
+          "multiplier": 1
+        },
+        {
+          "t": 97,
+          "multiplier": 1
+        },
+        {
+          "t": 100,
+          "multiplier": 1
+        },
+        {
+          "t": 103,
+          "multiplier": 1
+        },
+        {
+          "t": 106,
+          "multiplier": 1
+        },
+        {
+          "t": 109,
+          "multiplier": 1
+        },
+        {
+          "t": 112,
+          "multiplier": 1
+        },
+        {
+          "t": 115,
+          "multiplier": 1
+        },
+        {
+          "t": 118,
+          "multiplier": 1
+        },
+        {
+          "t": 121,
+          "multiplier": 1
+        },
+        {
+          "t": 124,
+          "multiplier": 1
+        },
+        {
+          "t": 127,
+          "multiplier": 1.25
+        },
+        {
+          "t": 130,
+          "multiplier": 1.28
+        },
+        {
+          "t": 133,
+          "multiplier": 1.48
+        },
+        {
+          "t": 136,
+          "multiplier": 1.55
+        },
+        {
+          "t": 139,
+          "multiplier": 1.77
+        },
+        {
+          "t": 142,
+          "multiplier": 2.26
+        },
+        {
+          "t": 145,
+          "multiplier": 2.33
+        },
+        {
+          "t": 148,
+          "multiplier": 2.42
+        },
+        {
+          "t": 151,
+          "multiplier": 2.46
+        },
+        {
+          "t": 154,
+          "multiplier": 2.5
+        },
+        {
+          "t": 157,
+          "multiplier": 2.5
+        },
+        {
+          "t": 160,
+          "multiplier": 2.5
+        },
+        {
+          "t": 163,
+          "multiplier": 2.5
+        },
+        {
+          "t": 166,
+          "multiplier": 2.5
+        },
+        {
+          "t": 169,
+          "multiplier": 2.5
+        },
+        {
+          "t": 172,
+          "multiplier": 2.5
+        },
+        {
+          "t": 175,
+          "multiplier": 2.5
+        },
+        {
+          "t": 178,
+          "multiplier": 2.5
+        },
+        {
+          "t": 181,
+          "multiplier": 2.5
+        },
+        {
+          "t": 184,
+          "multiplier": 2.5
+        },
+        {
+          "t": 187,
+          "multiplier": 2.5
+        }
+      ],
+      "assignedMs": {
+        "n": 273,
+        "p50": 6133,
+        "p95": 32546,
+        "p99": 59265,
+        "max": 67039
+      }
+    },
+    "roleGuard": {
+      "attempts": 300,
+      "refused": 300
+    },
+    "met": false
+  }
+}

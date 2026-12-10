@@ -1,0 +1,15 @@
+{
+  "experiment": "E4",
+  "outcome": "script-error",
+  "endedAt": "2026-12-10T07:20:18.985Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E4",
+      "at": "2026-12-10T07:19:37.860Z"
+    }
+  ],
+  "error": "Error: Timed out after 40000ms waiting for no bots online in danang (last value: false)\n    at waitFor (file:///D:/Document/Lab1/FoodieGo/tests/e2e/helpers/http.mjs:112:9)\n    at async setBots (file:///D:/Document/Lab1/FoodieGo/tests/e2e/helpers/live.mjs:49:5)\n    at async partA (file:///D:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:51:3)\n    at async Module.run (file:///D:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:153:13)\n    at async file:///D:/Document/Lab1/FoodieGo/tests/perf/run.mjs:65:52"
+}

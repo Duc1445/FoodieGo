@@ -1,0 +1,598 @@
+{
+  "experiment": "E1",
+  "outcome": "completed",
+  "endedAt": "2026-12-10T06:57:38.012Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E1",
+      "at": "2026-12-10T06:45:46.465Z"
+    }
+  ],
+  "result": {
+    "target": {
+      "acceptedPerS": 1000,
+      "mapP95Ms": 2000
+    },
+    "steps": [
+      {
+        "drivers": 500,
+        "online": 1943,
+        "durationS": 120,
+        "startS": 0,
+        "endS": 120,
+        "acceptedPerS": 183,
+        "statuses": {
+          "ok2xx": 18341,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 0,
+          "other": 0,
+          "total": 18341
+        },
+        "pingRttMs": {
+          "n": 780,
+          "p50": 16,
+          "p95": 58,
+          "p99": 117,
+          "max": 149
+        },
+        "mapLatencyMs": {
+          "n": 780,
+          "p50": 100,
+          "p95": 115,
+          "p99": 133,
+          "max": 217
+        }
+      },
+      {
+        "drivers": 1000,
+        "online": 2471,
+        "durationS": 120,
+        "startS": 120,
+        "endS": 240,
+        "acceptedPerS": 283,
+        "statuses": {
+          "ok2xx": 31786,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 0,
+          "other": 0,
+          "total": 31786
+        },
+        "pingRttMs": {
+          "n": 783,
+          "p50": 1822,
+          "p95": 4268,
+          "p99": 6731,
+          "max": 9268
+        },
+        "mapLatencyMs": {
+          "n": 756,
+          "p50": 1818,
+          "p95": 3908,
+          "p99": 4505,
+          "max": 6115
+        }
+      },
+      {
+        "drivers": 2000,
+        "online": 3021,
+        "durationS": 120,
+        "startS": 241,
+        "endS": 361,
+        "acceptedPerS": 265,
+        "statuses": {
+          "ok2xx": 32145,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 23,
+          "other": 0,
+          "total": 32168
+        },
+        "pingRttMs": {
+          "n": 778,
+          "p50": 2016,
+          "p95": 5439,
+          "p99": 8033,
+          "max": 9620
+        },
+        "mapLatencyMs": {
+          "n": 716,
+          "p50": 2008,
+          "p95": 4215,
+          "p99": 4915,
+          "max": 7409
+        }
+      },
+      {
+        "drivers": 3000,
+        "online": 3368,
+        "durationS": 300,
+        "startS": 361,
+        "endS": 661,
+        "acceptedPerS": 266,
+        "statuses": {
+          "ok2xx": 81213,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 2754,
+          "other": 0,
+          "total": 83967
+        },
+        "pingRttMs": {
+          "n": 1874,
+          "p50": 2024,
+          "p95": 6154,
+          "p99": 8021,
+          "max": 9954
+        },
+        "mapLatencyMs": {
+          "n": 1721,
+          "p50": 2007,
+          "p95": 4511,
+          "p99": 6220,
+          "max": 7428
+        }
+      }
+    ],
+    "timeline": [
+      {
+        "t": 10,
+        "acceptedPerS": 7
+      },
+      {
+        "t": 20,
+        "acceptedPerS": 33
+      },
+      {
+        "t": 30,
+        "acceptedPerS": 68
+      },
+      {
+        "t": 40,
+        "acceptedPerS": 123
+      },
+      {
+        "t": 50,
+        "acceptedPerS": 161
+      },
+      {
+        "t": 60,
+        "acceptedPerS": 180
+      },
+      {
+        "t": 70,
+        "acceptedPerS": 182
+      },
+      {
+        "t": 80,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 90,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 100,
+        "acceptedPerS": 182
+      },
+      {
+        "t": 110,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 120,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 130,
+        "acceptedPerS": 186
+      },
+      {
+        "t": 140,
+        "acceptedPerS": 207
+      },
+      {
+        "t": 150,
+        "acceptedPerS": 227
+      },
+      {
+        "t": 160,
+        "acceptedPerS": 249
+      },
+      {
+        "t": 170,
+        "acceptedPerS": 263
+      },
+      {
+        "t": 180,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 191,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 201,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 211,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 221,
+        "acceptedPerS": 277
+      },
+      {
+        "t": 231,
+        "acceptedPerS": 282
+      },
+      {
+        "t": 240,
+        "acceptedPerS": 283
+      },
+      {
+        "t": 251,
+        "acceptedPerS": 279
+      },
+      {
+        "t": 261,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 271,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 281,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 291,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 301,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 311,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 321,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 331,
+        "acceptedPerS": 263
+      },
+      {
+        "t": 341,
+        "acceptedPerS": 261
+      },
+      {
+        "t": 351,
+        "acceptedPerS": 260
+      },
+      {
+        "t": 361,
+        "acceptedPerS": 265
+      },
+      {
+        "t": 371,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 381,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 391,
+        "acceptedPerS": 274
+      },
+      {
+        "t": 401,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 411,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 421,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 431,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 441,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 451,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 461,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 471,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 481,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 491,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 501,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 511,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 521,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 531,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 541,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 551,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 561,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 571,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 581,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 591,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 601,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 611,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 621,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 631,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 641,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 651,
+        "acceptedPerS": 265
+      },
+      {
+        "t": 661,
+        "acceptedPerS": 266
+      }
+    ],
+    "cpuByContainer": [
+      {
+        "name": "foodiego-load-04-1",
+        "cpuPctAvg": 11.4,
+        "cpuPctMax": 26.16,
+        "memMbMax": 157
+      },
+      {
+        "name": "foodiego-load-05-1",
+        "cpuPctAvg": 10,
+        "cpuPctMax": 22.29,
+        "memMbMax": 192.6
+      },
+      {
+        "name": "foodiego-load-08-1",
+        "cpuPctAvg": 10.4,
+        "cpuPctMax": 27.24,
+        "memMbMax": 156.1
+      },
+      {
+        "name": "foodiego-load-09-1",
+        "cpuPctAvg": 10.2,
+        "cpuPctMax": 23.88,
+        "memMbMax": 156
+      },
+      {
+        "name": "foodiego-load-02-1",
+        "cpuPctAvg": 10.1,
+        "cpuPctMax": 41.83,
+        "memMbMax": 157.6
+      },
+      {
+        "name": "foodiego-load-06-1",
+        "cpuPctAvg": 9.2,
+        "cpuPctMax": 23.62,
+        "memMbMax": 155.3
+      },
+      {
+        "name": "foodiego-load-01-1",
+        "cpuPctAvg": 9.3,
+        "cpuPctMax": 29.09,
+        "memMbMax": 155.8
+      },
+      {
+        "name": "foodiego-load-07-1",
+        "cpuPctAvg": 10.4,
+        "cpuPctMax": 26.68,
+        "memMbMax": 156.6
+      },
+      {
+        "name": "foodiego-load-03-1",
+        "cpuPctAvg": 9.9,
+        "cpuPctMax": 21.78,
+        "memMbMax": 157.4
+      },
+      {
+        "name": "foodiego-load-10-1",
+        "cpuPctAvg": 9.6,
+        "cpuPctMax": 28.98,
+        "memMbMax": 153
+      },
+      {
+        "name": "foodiego-driver-bot",
+        "cpuPctAvg": 9.7,
+        "cpuPctMax": 34.32,
+        "memMbMax": 179.2
+      },
+      {
+        "name": "foodiego-web",
+        "cpuPctAvg": 0,
+        "cpuPctMax": 0,
+        "memMbMax": 12.7
+      },
+      {
+        "name": "foodiego-dispatch-2",
+        "cpuPctAvg": 7.5,
+        "cpuPctMax": 37.37,
+        "memMbMax": 143.5
+      },
+      {
+        "name": "foodiego-dispatch-1",
+        "cpuPctAvg": 7.3,
+        "cpuPctMax": 39.51,
+        "memMbMax": 136.9
+      },
+      {
+        "name": "foodiego-realtime-gateway",
+        "cpuPctAvg": 9.5,
+        "cpuPctMax": 13.79,
+        "memMbMax": 177.1
+      },
+      {
+        "name": "foodiego-gateway",
+        "cpuPctAvg": 76.6,
+        "cpuPctMax": 107.3,
+        "memMbMax": 438.9
+      },
+      {
+        "name": "foodiego-order-service",
+        "cpuPctAvg": 1.2,
+        "cpuPctMax": 12.8,
+        "memMbMax": 156.4
+      },
+      {
+        "name": "foodiego-grafana",
+        "cpuPctAvg": 1.5,
+        "cpuPctMax": 2.46,
+        "memMbMax": 631.1
+      },
+      {
+        "name": "foodiego-location-service",
+        "cpuPctAvg": 64,
+        "cpuPctMax": 75.26,
+        "memMbMax": 148.1
+      },
+      {
+        "name": "foodiego-identity-service",
+        "cpuPctAvg": 22.6,
+        "cpuPctMax": 103.21,
+        "memMbMax": 115.6
+      },
+      {
+        "name": "foodiego-chat-review-service",
+        "cpuPctAvg": 0,
+        "cpuPctMax": 1.62,
+        "memMbMax": 85.3
+      },
+      {
+        "name": "foodiego-payment-service",
+        "cpuPctAvg": 2.6,
+        "cpuPctMax": 11.3,
+        "memMbMax": 140.7
+      },
+      {
+        "name": "foodiego-restaurant-service",
+        "cpuPctAvg": 0.6,
+        "cpuPctMax": 1.2,
+        "memMbMax": 153.4
+      },
+      {
+        "name": "foodiego-inventory-service",
+        "cpuPctAvg": 0.8,
+        "cpuPctMax": 2.98,
+        "memMbMax": 138.6
+      },
+      {
+        "name": "foodiego-postgres",
+        "cpuPctAvg": 1.9,
+        "cpuPctMax": 7.32,
+        "memMbMax": 116.1
+      },
+      {
+        "name": "foodiego-prometheus",
+        "cpuPctAvg": 0.5,
+        "cpuPctMax": 1.48,
+        "memMbMax": 132.5
+      },
+      {
+        "name": "foodiego-promtail",
+        "cpuPctAvg": 0.9,
+        "cpuPctMax": 54.33,
+        "memMbMax": 91.6
+      },
+      {
+        "name": "foodiego-tempo",
+        "cpuPctAvg": 0.3,
+        "cpuPctMax": 1.06,
+        "memMbMax": 312.9
+      },
+      {
+        "name": "foodiego-loki",
+        "cpuPctAvg": 1.1,
+        "cpuPctMax": 11.32,
+        "memMbMax": 373.5
+      },
+      {
+        "name": "foodiego-redis",
+        "cpuPctAvg": 14.2,
+        "cpuPctMax": 21.03,
+        "memMbMax": 16.1
+      },
+      {
+        "name": "foodiego-rabbitmq",
+        "cpuPctAvg": 11.8,
+        "cpuPctMax": 266.24,
+        "memMbMax": 208.6
+      }
+    ],
+    "maxSustainedDrivers": 0,
+    "met": false
+  }
+}

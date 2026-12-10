@@ -1,0 +1,15 @@
+{
+  "experiment": "E4",
+  "outcome": "script-error",
+  "endedAt": "2026-12-10T08:12:57.631Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E4",
+      "at": "2026-12-10T08:09:05.083Z"
+    }
+  ],
+  "error": "Error: snapshot danang: 0 \n    at snapshot (file:///D:/Document/Lab1/FoodieGo/tests/e2e/helpers/live.mjs:36:33)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async waitOnline (file:///D:/Document/Lab1/FoodieGo/tests/perf/lib/fleet.mjs:28:15)\n    at async partB (file:///D:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:80:3)\n    at async Module.run (file:///D:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:154:17)\n    at async file:///D:/Document/Lab1/FoodieGo/tests/perf/run.mjs:65:52"
+}

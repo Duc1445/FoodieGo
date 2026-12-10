@@ -1,0 +1,1523 @@
+{
+  "meta": {
+    "date": "2026-12-10",
+    "commit": "024ce90",
+    "machine": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+      "threads": 12,
+      "ramGb": 16,
+      "os": "Windows_NT 10.0.19045",
+      "dockerVersion": "Docker version 29.9.2, build a82e528",
+      "node": "v24.21.0"
+    },
+    "configChanges": [
+      {
+        "key": "gateway",
+        "from": "running",
+        "to": "restarted",
+        "reason": "reset the in-memory per-IP rate limiter before E1",
+        "at": "2026-12-10T07:23:04.697Z"
+      },
+      {
+        "key": "gateway",
+        "from": "running",
+        "to": "restarted",
+        "reason": "reset the in-memory per-IP rate limiter before E2",
+        "at": "2026-12-10T07:45:30.678Z"
+      },
+      {
+        "key": "gateway",
+        "from": "running",
+        "to": "restarted",
+        "reason": "reset the in-memory per-IP rate limiter before E3",
+        "at": "2026-12-10T08:03:02.352Z"
+      },
+      {
+        "key": "gateway",
+        "from": "running",
+        "to": "restarted",
+        "reason": "reset the in-memory per-IP rate limiter before E4",
+        "at": "2026-12-10T08:16:10.116Z"
+      },
+      {
+        "key": "gateway",
+        "from": "running",
+        "to": "restarted",
+        "reason": "reset the in-memory per-IP rate limiter before E5",
+        "at": "2026-12-10T06:35:26.653Z"
+      }
+    ],
+    "runs": [
+      {
+        "file": "2026-12-10T06-25-57-754Z-E1.json",
+        "experiment": "E1",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T06-30-15-916Z-E2.json",
+        "experiment": "E2",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T06-34-34-619Z-E3.json",
+        "experiment": "E3",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T06-35-21-898Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T06-37-09-010Z-E5.json",
+        "experiment": "E5",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T06-57-38-012Z-E1.json",
+        "experiment": "E1",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T07-10-48-545Z-E2.json",
+        "experiment": "E2",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T07-10-49-838Z-E3.json",
+        "experiment": "E3",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T07-11-52-141Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T07-19-02-561Z-E3.json",
+        "experiment": "E3",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T07-20-18-984Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T07-44-47-546Z-E1.json",
+        "experiment": "E1",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T08-02-23-129Z-E2.json",
+        "experiment": "E2",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T08-08-30-205Z-E3.json",
+        "experiment": "E3",
+        "outcome": "completed"
+      },
+      {
+        "file": "2026-12-10T08-12-57-631Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T08-14-50-512Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T08-27-16-366Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      }
+    ]
+  },
+  "E5": {
+    "target": {
+      "successRate": 0.999
+    },
+    "orders": 1000,
+    "chatStoppedAtOrder": 500,
+    "succeeded": 1000,
+    "successRate": 1,
+    "chatDuringOutageMs": {
+      "n": 12,
+      "p50": 8,
+      "p95": 824,
+      "p99": 824,
+      "max": 824
+    },
+    "chatDuringOutageStatuses": {
+      "503": 12
+    },
+    "missingFromList": 0,
+    "gatewayRequests": 2089,
+    "checkoutStatuses": {
+      "ok2xx": 1000,
+      "r429": 0,
+      "r4xx": 0,
+      "r5xx": 0,
+      "other": 0,
+      "total": 1000
+    },
+    "met": true
+  },
+  "E1": {
+    "target": {
+      "acceptedPerS": 1000,
+      "mapP95Ms": 2000
+    },
+    "steps": [
+      {
+        "drivers": 500,
+        "online": 498,
+        "durationS": 120,
+        "startS": 36,
+        "endS": 156,
+        "acceptedPerS": 183,
+        "statuses": {
+          "ok2xx": 21917,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 0,
+          "other": 0,
+          "total": 21917
+        },
+        "pingRttMs": {
+          "n": 800,
+          "p50": 15,
+          "p95": 49,
+          "p99": 88,
+          "max": 114
+        },
+        "mapLatencyMs": {
+          "n": 798,
+          "p50": 101,
+          "p95": 110,
+          "p99": 118,
+          "max": 204
+        }
+      },
+      {
+        "drivers": 1000,
+        "online": 985,
+        "durationS": 120,
+        "startS": 208,
+        "endS": 328,
+        "acceptedPerS": 211,
+        "statuses": {
+          "ok2xx": 31357,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 0,
+          "other": 0,
+          "total": 31357
+        },
+        "pingRttMs": {
+          "n": 781,
+          "p50": 2023,
+          "p95": 5492,
+          "p99": 7892,
+          "max": 9569
+        },
+        "mapLatencyMs": {
+          "n": 723,
+          "p50": 2012,
+          "p95": 4372,
+          "p99": 5408,
+          "max": 7791
+        }
+      },
+      {
+        "drivers": 2000,
+        "online": 1661,
+        "durationS": 120,
+        "startS": 570,
+        "endS": 690,
+        "acceptedPerS": 270,
+        "statuses": {
+          "ok2xx": 32629,
+          "r429": 0,
+          "r4xx": 0,
+          "r5xx": 1163,
+          "other": 0,
+          "total": 33792
+        },
+        "pingRttMs": {
+          "n": 752,
+          "p50": 2005,
+          "p95": 6383,
+          "p99": 9277,
+          "max": 9961
+        },
+        "mapLatencyMs": {
+          "n": 677,
+          "p50": 2007,
+          "p95": 4505,
+          "p99": 6111,
+          "max": 6914
+        }
+      },
+      {
+        "drivers": 3000,
+        "online": 2283,
+        "durationS": 300,
+        "startS": 933,
+        "endS": 1233,
+        "acceptedPerS": 259,
+        "statuses": {
+          "ok2xx": 78613,
+          "r429": 2,
+          "r4xx": 0,
+          "r5xx": 7000,
+          "other": 0,
+          "total": 85615
+        },
+        "pingRttMs": {
+          "n": 1776,
+          "p50": 2088,
+          "p95": 6867,
+          "p99": 8913,
+          "max": 10005
+        },
+        "mapLatencyMs": {
+          "n": 1613,
+          "p50": 2105,
+          "p95": 5213,
+          "p99": 6618,
+          "max": 9312
+        }
+      }
+    ],
+    "timeline": [
+      {
+        "t": 46,
+        "acceptedPerS": 152
+      },
+      {
+        "t": 56,
+        "acceptedPerS": 177
+      },
+      {
+        "t": 66,
+        "acceptedPerS": 182
+      },
+      {
+        "t": 76,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 86,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 97,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 107,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 117,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 127,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 137,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 147,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 156,
+        "acceptedPerS": 183
+      },
+      {
+        "t": 218,
+        "acceptedPerS": 276
+      },
+      {
+        "t": 228,
+        "acceptedPerS": 275
+      },
+      {
+        "t": 238,
+        "acceptedPerS": 275
+      },
+      {
+        "t": 248,
+        "acceptedPerS": 280
+      },
+      {
+        "t": 258,
+        "acceptedPerS": 286
+      },
+      {
+        "t": 268,
+        "acceptedPerS": 289
+      },
+      {
+        "t": 278,
+        "acceptedPerS": 292
+      },
+      {
+        "t": 288,
+        "acceptedPerS": 287
+      },
+      {
+        "t": 298,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 308,
+        "acceptedPerS": 233
+      },
+      {
+        "t": 318,
+        "acceptedPerS": 206
+      },
+      {
+        "t": 328,
+        "acceptedPerS": 211
+      },
+      {
+        "t": 580,
+        "acceptedPerS": 275
+      },
+      {
+        "t": 590,
+        "acceptedPerS": 274
+      },
+      {
+        "t": 600,
+        "acceptedPerS": 274
+      },
+      {
+        "t": 610,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 620,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 630,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 640,
+        "acceptedPerS": 274
+      },
+      {
+        "t": 650,
+        "acceptedPerS": 275
+      },
+      {
+        "t": 660,
+        "acceptedPerS": 274
+      },
+      {
+        "t": 670,
+        "acceptedPerS": 273
+      },
+      {
+        "t": 680,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 690,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 943,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 953,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 963,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 973,
+        "acceptedPerS": 271
+      },
+      {
+        "t": 983,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 993,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 1003,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 1013,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 1023,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 1033,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 1043,
+        "acceptedPerS": 265
+      },
+      {
+        "t": 1053,
+        "acceptedPerS": 262
+      },
+      {
+        "t": 1063,
+        "acceptedPerS": 267
+      },
+      {
+        "t": 1073,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 1083,
+        "acceptedPerS": 265
+      },
+      {
+        "t": 1093,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 1103,
+        "acceptedPerS": 264
+      },
+      {
+        "t": 1113,
+        "acceptedPerS": 265
+      },
+      {
+        "t": 1123,
+        "acceptedPerS": 270
+      },
+      {
+        "t": 1133,
+        "acceptedPerS": 268
+      },
+      {
+        "t": 1143,
+        "acceptedPerS": 266
+      },
+      {
+        "t": 1153,
+        "acceptedPerS": 272
+      },
+      {
+        "t": 1163,
+        "acceptedPerS": 227
+      },
+      {
+        "t": 1173,
+        "acceptedPerS": 199
+      },
+      {
+        "t": 1183,
+        "acceptedPerS": 218
+      },
+      {
+        "t": 1193,
+        "acceptedPerS": 258
+      },
+      {
+        "t": 1203,
+        "acceptedPerS": 269
+      },
+      {
+        "t": 1213,
+        "acceptedPerS": 261
+      },
+      {
+        "t": 1223,
+        "acceptedPerS": 261
+      },
+      {
+        "t": 1233,
+        "acceptedPerS": 259
+      }
+    ],
+    "cpuByContainer": [
+      {
+        "name": "foodiego-load-04-1",
+        "cpuPctAvg": 11.5,
+        "cpuPctMax": 35.17,
+        "memMbMax": 160.6
+      },
+      {
+        "name": "foodiego-load-05-1",
+        "cpuPctAvg": 11.1,
+        "cpuPctMax": 31.13,
+        "memMbMax": 157.1
+      },
+      {
+        "name": "foodiego-load-08-1",
+        "cpuPctAvg": 10.7,
+        "cpuPctMax": 32.88,
+        "memMbMax": 156.8
+      },
+      {
+        "name": "foodiego-load-09-1",
+        "cpuPctAvg": 10.7,
+        "cpuPctMax": 25.85,
+        "memMbMax": 161.7
+      },
+      {
+        "name": "foodiego-load-02-1",
+        "cpuPctAvg": 10.5,
+        "cpuPctMax": 28.08,
+        "memMbMax": 154.6
+      },
+      {
+        "name": "foodiego-load-06-1",
+        "cpuPctAvg": 9.9,
+        "cpuPctMax": 29.09,
+        "memMbMax": 158.6
+      },
+      {
+        "name": "foodiego-load-01-1",
+        "cpuPctAvg": 9.6,
+        "cpuPctMax": 24.71,
+        "memMbMax": 155.2
+      },
+      {
+        "name": "foodiego-load-07-1",
+        "cpuPctAvg": 9.4,
+        "cpuPctMax": 24.29,
+        "memMbMax": 153.8
+      },
+      {
+        "name": "foodiego-load-03-1",
+        "cpuPctAvg": 11.4,
+        "cpuPctMax": 26.35,
+        "memMbMax": 159.5
+      },
+      {
+        "name": "foodiego-load-10-1",
+        "cpuPctAvg": 10.2,
+        "cpuPctMax": 30.01,
+        "memMbMax": 157.4
+      },
+      {
+        "name": "foodiego-driver-bot",
+        "cpuPctAvg": 10.3,
+        "cpuPctMax": 29.63,
+        "memMbMax": 157.6
+      },
+      {
+        "name": "foodiego-web",
+        "cpuPctAvg": 0,
+        "cpuPctMax": 0,
+        "memMbMax": 12.5
+      },
+      {
+        "name": "foodiego-dispatch-2",
+        "cpuPctAvg": 4.6,
+        "cpuPctMax": 23.31,
+        "memMbMax": 136.2
+      },
+      {
+        "name": "foodiego-dispatch-1",
+        "cpuPctAvg": 4.8,
+        "cpuPctMax": 37.06,
+        "memMbMax": 150.4
+      },
+      {
+        "name": "foodiego-realtime-gateway",
+        "cpuPctAvg": 10.9,
+        "cpuPctMax": 21.27,
+        "memMbMax": 168.2
+      },
+      {
+        "name": "foodiego-gateway",
+        "cpuPctAvg": 84,
+        "cpuPctMax": 133.99,
+        "memMbMax": 521.1
+      },
+      {
+        "name": "foodiego-order-service",
+        "cpuPctAvg": 1.4,
+        "cpuPctMax": 14.2,
+        "memMbMax": 138.2
+      },
+      {
+        "name": "foodiego-grafana",
+        "cpuPctAvg": 1.8,
+        "cpuPctMax": 9.08,
+        "memMbMax": 670.1
+      },
+      {
+        "name": "foodiego-location-service",
+        "cpuPctAvg": 67.2,
+        "cpuPctMax": 76.26,
+        "memMbMax": 138.4
+      },
+      {
+        "name": "foodiego-identity-service",
+        "cpuPctAvg": 17.5,
+        "cpuPctMax": 102.42,
+        "memMbMax": 108
+      },
+      {
+        "name": "foodiego-chat-review-service",
+        "cpuPctAvg": 0,
+        "cpuPctMax": 2.81,
+        "memMbMax": 85.2
+      },
+      {
+        "name": "foodiego-payment-service",
+        "cpuPctAvg": 2.8,
+        "cpuPctMax": 19.57,
+        "memMbMax": 132.1
+      },
+      {
+        "name": "foodiego-restaurant-service",
+        "cpuPctAvg": 0.9,
+        "cpuPctMax": 7.31,
+        "memMbMax": 149.4
+      },
+      {
+        "name": "foodiego-inventory-service",
+        "cpuPctAvg": 1,
+        "cpuPctMax": 8.62,
+        "memMbMax": 133.9
+      },
+      {
+        "name": "foodiego-postgres",
+        "cpuPctAvg": 1.8,
+        "cpuPctMax": 12.9,
+        "memMbMax": 128.2
+      },
+      {
+        "name": "foodiego-prometheus",
+        "cpuPctAvg": 1.1,
+        "cpuPctMax": 6.23,
+        "memMbMax": 169.3
+      },
+      {
+        "name": "foodiego-promtail",
+        "cpuPctAvg": 0.5,
+        "cpuPctMax": 2.08,
+        "memMbMax": 92.1
+      },
+      {
+        "name": "foodiego-tempo",
+        "cpuPctAvg": 0.5,
+        "cpuPctMax": 30.99,
+        "memMbMax": 1311.7
+      },
+      {
+        "name": "foodiego-loki",
+        "cpuPctAvg": 1.1,
+        "cpuPctMax": 5.43,
+        "memMbMax": 446
+      },
+      {
+        "name": "foodiego-redis",
+        "cpuPctAvg": 13.7,
+        "cpuPctMax": 24.55,
+        "memMbMax": 20.7
+      },
+      {
+        "name": "foodiego-rabbitmq",
+        "cpuPctAvg": 10.6,
+        "cpuPctMax": 274.93,
+        "memMbMax": 212.8
+      }
+    ],
+    "maxSustainedDrivers": 0,
+    "met": false
+  },
+  "E2": {
+    "target": {
+      "assignedP95Ms": 10000,
+      "errorRate": 0.01
+    },
+    "onlineAtStart": 1372,
+    "orders": 800,
+    "durationS": 300,
+    "createErrors": {
+      "ok2xx": 800,
+      "r429": 0,
+      "r4xx": 0,
+      "r5xx": 0,
+      "other": 0,
+      "total": 800
+    },
+    "failed": 0,
+    "unmatched": 0,
+    "errorRate": 0,
+    "firstOfferMs": {
+      "n": 800,
+      "p50": 255,
+      "p95": 840,
+      "p99": 1011,
+      "max": 6253
+    },
+    "assignedMs": {
+      "n": 800,
+      "p50": 4659,
+      "p95": 21202,
+      "p99": 36300,
+      "max": 80299
+    },
+    "surgeTimeline": [
+      {
+        "t": 246,
+        "multiplier": 1
+      },
+      {
+        "t": 249,
+        "multiplier": 1
+      },
+      {
+        "t": 252,
+        "multiplier": 1
+      },
+      {
+        "t": 255,
+        "multiplier": 1
+      },
+      {
+        "t": 258,
+        "multiplier": 1
+      },
+      {
+        "t": 261,
+        "multiplier": 1
+      },
+      {
+        "t": 264,
+        "multiplier": 1
+      },
+      {
+        "t": 267,
+        "multiplier": 1
+      },
+      {
+        "t": 270,
+        "multiplier": 1
+      },
+      {
+        "t": 273,
+        "multiplier": 1
+      },
+      {
+        "t": 276,
+        "multiplier": 1
+      },
+      {
+        "t": 279,
+        "multiplier": 1
+      },
+      {
+        "t": 282,
+        "multiplier": 1
+      },
+      {
+        "t": 285,
+        "multiplier": 1
+      },
+      {
+        "t": 288,
+        "multiplier": 1
+      },
+      {
+        "t": 291,
+        "multiplier": 1
+      },
+      {
+        "t": 294,
+        "multiplier": 1
+      },
+      {
+        "t": 297,
+        "multiplier": 1
+      },
+      {
+        "t": 300,
+        "multiplier": 1
+      },
+      {
+        "t": 303,
+        "multiplier": 1
+      },
+      {
+        "t": 306,
+        "multiplier": 1
+      },
+      {
+        "t": 309,
+        "multiplier": 1
+      },
+      {
+        "t": 312,
+        "multiplier": 1
+      },
+      {
+        "t": 315,
+        "multiplier": 1
+      },
+      {
+        "t": 318,
+        "multiplier": 1
+      },
+      {
+        "t": 321,
+        "multiplier": 1
+      },
+      {
+        "t": 324,
+        "multiplier": 1
+      },
+      {
+        "t": 327,
+        "multiplier": 1
+      },
+      {
+        "t": 330,
+        "multiplier": 1
+      },
+      {
+        "t": 333,
+        "multiplier": 1
+      },
+      {
+        "t": 336,
+        "multiplier": 1
+      },
+      {
+        "t": 339,
+        "multiplier": 1
+      },
+      {
+        "t": 342,
+        "multiplier": 1
+      },
+      {
+        "t": 345,
+        "multiplier": 1
+      },
+      {
+        "t": 348,
+        "multiplier": 1
+      },
+      {
+        "t": 351,
+        "multiplier": 1
+      },
+      {
+        "t": 354,
+        "multiplier": 1
+      },
+      {
+        "t": 357,
+        "multiplier": 1
+      },
+      {
+        "t": 360,
+        "multiplier": 1
+      },
+      {
+        "t": 363,
+        "multiplier": 1
+      },
+      {
+        "t": 366,
+        "multiplier": 1
+      },
+      {
+        "t": 369,
+        "multiplier": 1
+      },
+      {
+        "t": 372,
+        "multiplier": 1
+      },
+      {
+        "t": 375,
+        "multiplier": 1
+      },
+      {
+        "t": 378,
+        "multiplier": 1
+      },
+      {
+        "t": 381,
+        "multiplier": 1
+      },
+      {
+        "t": 384,
+        "multiplier": 1
+      },
+      {
+        "t": 387,
+        "multiplier": 1
+      },
+      {
+        "t": 390,
+        "multiplier": 1
+      },
+      {
+        "t": 393,
+        "multiplier": 1
+      },
+      {
+        "t": 396,
+        "multiplier": 1
+      },
+      {
+        "t": 399,
+        "multiplier": 1
+      },
+      {
+        "t": 402,
+        "multiplier": 1
+      },
+      {
+        "t": 405,
+        "multiplier": 1
+      },
+      {
+        "t": 408,
+        "multiplier": 1
+      },
+      {
+        "t": 411,
+        "multiplier": 1
+      },
+      {
+        "t": 414,
+        "multiplier": 1
+      },
+      {
+        "t": 417,
+        "multiplier": 1
+      },
+      {
+        "t": 420,
+        "multiplier": 1
+      },
+      {
+        "t": 423,
+        "multiplier": 1
+      },
+      {
+        "t": 426,
+        "multiplier": 1
+      },
+      {
+        "t": 429,
+        "multiplier": 1
+      },
+      {
+        "t": 432,
+        "multiplier": 1
+      },
+      {
+        "t": 435,
+        "multiplier": 1
+      },
+      {
+        "t": 438,
+        "multiplier": 1
+      },
+      {
+        "t": 441,
+        "multiplier": 1
+      },
+      {
+        "t": 444,
+        "multiplier": 1
+      },
+      {
+        "t": 447,
+        "multiplier": 1
+      },
+      {
+        "t": 450,
+        "multiplier": 1
+      },
+      {
+        "t": 453,
+        "multiplier": 1
+      },
+      {
+        "t": 456,
+        "multiplier": 1
+      },
+      {
+        "t": 459,
+        "multiplier": 1
+      },
+      {
+        "t": 462,
+        "multiplier": 1
+      },
+      {
+        "t": 465,
+        "multiplier": 1
+      },
+      {
+        "t": 468,
+        "multiplier": 1
+      },
+      {
+        "t": 471,
+        "multiplier": 1
+      },
+      {
+        "t": 474,
+        "multiplier": 1
+      },
+      {
+        "t": 477,
+        "multiplier": 1
+      },
+      {
+        "t": 480,
+        "multiplier": 1
+      },
+      {
+        "t": 483,
+        "multiplier": 1
+      },
+      {
+        "t": 486,
+        "multiplier": 1
+      },
+      {
+        "t": 489,
+        "multiplier": 1
+      },
+      {
+        "t": 492,
+        "multiplier": 1
+      },
+      {
+        "t": 495,
+        "multiplier": 1
+      },
+      {
+        "t": 498,
+        "multiplier": 1
+      },
+      {
+        "t": 501,
+        "multiplier": 1
+      },
+      {
+        "t": 504,
+        "multiplier": 1
+      },
+      {
+        "t": 507,
+        "multiplier": 1
+      },
+      {
+        "t": 510,
+        "multiplier": 1
+      },
+      {
+        "t": 513,
+        "multiplier": 1
+      },
+      {
+        "t": 516,
+        "multiplier": 1
+      },
+      {
+        "t": 519,
+        "multiplier": 1
+      },
+      {
+        "t": 522,
+        "multiplier": 1
+      },
+      {
+        "t": 525,
+        "multiplier": 1
+      },
+      {
+        "t": 528,
+        "multiplier": 1
+      },
+      {
+        "t": 531,
+        "multiplier": 1
+      },
+      {
+        "t": 534,
+        "multiplier": 1
+      },
+      {
+        "t": 537,
+        "multiplier": 1
+      },
+      {
+        "t": 540,
+        "multiplier": 1
+      },
+      {
+        "t": 543,
+        "multiplier": 1
+      },
+      {
+        "t": 546,
+        "multiplier": 1
+      },
+      {
+        "t": 549,
+        "multiplier": 1
+      },
+      {
+        "t": 552,
+        "multiplier": 1
+      },
+      {
+        "t": 556,
+        "multiplier": 1
+      },
+      {
+        "t": 559,
+        "multiplier": 1
+      },
+      {
+        "t": 562,
+        "multiplier": 1
+      },
+      {
+        "t": 565,
+        "multiplier": 1
+      },
+      {
+        "t": 568,
+        "multiplier": 1
+      },
+      {
+        "t": 571,
+        "multiplier": 1
+      },
+      {
+        "t": 574,
+        "multiplier": 1
+      }
+    ],
+    "constrained": {
+      "offlineFraction": 0.8,
+      "orders": 300,
+      "surgeMax": 2.5,
+      "surgeTimeline": [
+        {
+          "t": 13,
+          "multiplier": 2.5
+        },
+        {
+          "t": 16,
+          "multiplier": 2.5
+        },
+        {
+          "t": 19,
+          "multiplier": 2
+        },
+        {
+          "t": 22,
+          "multiplier": 1
+        },
+        {
+          "t": 25,
+          "multiplier": 1
+        },
+        {
+          "t": 28,
+          "multiplier": 1
+        },
+        {
+          "t": 31,
+          "multiplier": 1
+        },
+        {
+          "t": 34,
+          "multiplier": 1
+        },
+        {
+          "t": 37,
+          "multiplier": 1
+        },
+        {
+          "t": 40,
+          "multiplier": 1
+        },
+        {
+          "t": 43,
+          "multiplier": 1
+        },
+        {
+          "t": 46,
+          "multiplier": 1
+        },
+        {
+          "t": 49,
+          "multiplier": 1
+        },
+        {
+          "t": 52,
+          "multiplier": 1
+        },
+        {
+          "t": 55,
+          "multiplier": 1
+        },
+        {
+          "t": 58,
+          "multiplier": 1
+        },
+        {
+          "t": 61,
+          "multiplier": 1
+        },
+        {
+          "t": 64,
+          "multiplier": 1
+        },
+        {
+          "t": 67,
+          "multiplier": 1
+        },
+        {
+          "t": 70,
+          "multiplier": 1
+        },
+        {
+          "t": 73,
+          "multiplier": 1
+        },
+        {
+          "t": 76,
+          "multiplier": 1
+        },
+        {
+          "t": 79,
+          "multiplier": 1
+        },
+        {
+          "t": 82,
+          "multiplier": 1
+        },
+        {
+          "t": 85,
+          "multiplier": 1
+        },
+        {
+          "t": 88,
+          "multiplier": 1
+        },
+        {
+          "t": 91,
+          "multiplier": 1
+        },
+        {
+          "t": 94,
+          "multiplier": 1
+        },
+        {
+          "t": 97,
+          "multiplier": 1
+        },
+        {
+          "t": 100,
+          "multiplier": 1
+        },
+        {
+          "t": 103,
+          "multiplier": 1
+        },
+        {
+          "t": 106,
+          "multiplier": 1
+        },
+        {
+          "t": 109,
+          "multiplier": 1
+        },
+        {
+          "t": 112,
+          "multiplier": 1
+        },
+        {
+          "t": 115,
+          "multiplier": 1
+        },
+        {
+          "t": 118,
+          "multiplier": 1
+        },
+        {
+          "t": 121,
+          "multiplier": 1
+        },
+        {
+          "t": 124,
+          "multiplier": 1
+        },
+        {
+          "t": 127,
+          "multiplier": 1.25
+        },
+        {
+          "t": 130,
+          "multiplier": 1.28
+        },
+        {
+          "t": 133,
+          "multiplier": 1.48
+        },
+        {
+          "t": 136,
+          "multiplier": 1.55
+        },
+        {
+          "t": 139,
+          "multiplier": 1.77
+        },
+        {
+          "t": 142,
+          "multiplier": 2.26
+        },
+        {
+          "t": 145,
+          "multiplier": 2.33
+        },
+        {
+          "t": 148,
+          "multiplier": 2.42
+        },
+        {
+          "t": 151,
+          "multiplier": 2.46
+        },
+        {
+          "t": 154,
+          "multiplier": 2.5
+        },
+        {
+          "t": 157,
+          "multiplier": 2.5
+        },
+        {
+          "t": 160,
+          "multiplier": 2.5
+        },
+        {
+          "t": 163,
+          "multiplier": 2.5
+        },
+        {
+          "t": 166,
+          "multiplier": 2.5
+        },
+        {
+          "t": 169,
+          "multiplier": 2.5
+        },
+        {
+          "t": 172,
+          "multiplier": 2.5
+        },
+        {
+          "t": 175,
+          "multiplier": 2.5
+        },
+        {
+          "t": 178,
+          "multiplier": 2.5
+        },
+        {
+          "t": 181,
+          "multiplier": 2.5
+        },
+        {
+          "t": 184,
+          "multiplier": 2.5
+        },
+        {
+          "t": 187,
+          "multiplier": 2.5
+        }
+      ],
+      "assignedMs": {
+        "n": 273,
+        "p50": 6133,
+        "p95": 32546,
+        "p99": 59265,
+        "max": 67039
+      }
+    },
+    "roleGuard": {
+      "attempts": 300,
+      "refused": 300
+    },
+    "met": false
+  },
+  "E3": {
+    "target": {
+      "reclaimMs": 10000,
+      "settleS": 60
+    },
+    "onlineAtStart": 298,
+    "orders": 150,
+    "killAtMs": 5256,
+    "reclaimMs": 251,
+    "settledWithinS": 63.9,
+    "doubleAssignedOrders": 0,
+    "maxDriversWithTwoActive": 0,
+    "finalStates": {
+      "PICKED_UP": 45,
+      "ASSIGNED": 105
+    },
+    "timeline": [
+      {
+        "t": 221,
+        "event": "orders-start"
+      },
+      {
+        "t": 2243,
+        "event": "orders-created 150/150"
+      },
+      {
+        "t": 5263,
+        "event": "kill-dispatcher dispatch-1"
+      },
+      {
+        "t": 5507,
+        "event": "dispatch-2 reclaimed"
+      },
+      {
+        "t": 66105,
+        "event": "all settled"
+      }
+    ],
+    "met": false
+  }
+}

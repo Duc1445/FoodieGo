@@ -1,0 +1,51 @@
+{
+  "experiment": "E3",
+  "outcome": "completed",
+  "endedAt": "2026-12-10T07:19:02.561Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E3",
+      "at": "2026-12-10T07:12:40.249Z"
+    }
+  ],
+  "result": {
+    "target": {
+      "reclaimMs": 10000,
+      "settleS": 60
+    },
+    "onlineAtStart": 2825,
+    "orders": 150,
+    "killAtMs": 5339,
+    "reclaimMs": 301,
+    "settledWithinS": null,
+    "doubleAssignedOrders": 0,
+    "maxDriversWithTwoActive": 0,
+    "finalStates": {
+      "SEARCHING_DRIVER": 19,
+      "PICKED_UP": 96,
+      "ASSIGNED": 35
+    },
+    "timeline": [
+      {
+        "t": 250,
+        "event": "orders-start"
+      },
+      {
+        "t": 2338,
+        "event": "orders-created 150/150"
+      },
+      {
+        "t": 5349,
+        "event": "kill-dispatcher dispatch-1"
+      },
+      {
+        "t": 5640,
+        "event": "dispatch-2 reclaimed"
+      }
+    ],
+    "met": false
+  }
+}

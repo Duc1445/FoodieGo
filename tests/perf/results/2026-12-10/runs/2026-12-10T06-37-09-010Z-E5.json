@@ -1,0 +1,44 @@
+{
+  "experiment": "E5",
+  "outcome": "completed",
+  "endedAt": "2026-12-10T06:37:09.010Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E5",
+      "at": "2026-12-10T06:35:26.653Z"
+    }
+  ],
+  "result": {
+    "target": {
+      "successRate": 0.999
+    },
+    "orders": 1000,
+    "chatStoppedAtOrder": 500,
+    "succeeded": 1000,
+    "successRate": 1,
+    "chatDuringOutageMs": {
+      "n": 12,
+      "p50": 8,
+      "p95": 824,
+      "p99": 824,
+      "max": 824
+    },
+    "chatDuringOutageStatuses": {
+      "503": 12
+    },
+    "missingFromList": 0,
+    "gatewayRequests": 2089,
+    "checkoutStatuses": {
+      "ok2xx": 1000,
+      "r429": 0,
+      "r4xx": 0,
+      "r5xx": 0,
+      "other": 0,
+      "total": 1000
+    },
+    "met": true
+  }
+}

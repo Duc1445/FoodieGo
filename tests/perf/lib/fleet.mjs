@@ -25,7 +25,8 @@ export async function waitOnline(adminTok, n, timeoutMs, city = 'danang') {
   const deadline = Date.now() + timeoutMs;
   let online = 0;
   while (Date.now() < deadline) {
-    online = (await snapshot(adminTok, city)).drivers.filter((d) => d.status !== 'OFFLINE').length;
+    // a saturated gateway can drop one snapshot request (status 0): keep polling instead of aborting the run
+    try { online = (await snapshot(adminTok, city)).drivers.filter((d) => d.status !== 'OFFLINE').length; } catch { /* retry */ }
     if (online >= need) return online;
     await new Promise((r) => setTimeout(r, 3000));
   }

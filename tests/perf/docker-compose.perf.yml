@@ -1,0 +1,81 @@
+# Load overlay: 10 driver-bot containers, each reading its own account slice.
+# Usage: docker compose -f docker-compose.yml -f tests/perf/docker-compose.perf.yml up -d load-01 ...
+x-load: &load
+  build:
+    context: .
+    dockerfile: ./apps/driver-bot/Dockerfile
+  restart: unless-stopped
+  environment: &load-env
+    NODE_ENV: ${NODE_ENV:-development}
+    GATEWAY_URL: http://gateway:3000
+    REALTIME_URL: ws://realtime-gateway:3009
+    REDIS_URL: redis://:${REDIS_PASSWORD:-redis123}@redis:6379
+    SIM_PASSWORD: ${SIM_PASSWORD:-123456}
+    CITIES_FILE: /app/config/cities.json
+    BOTS_DANANG: 0
+    BOTS_HUE: 0
+    SERVICE_NAME: driver-bot
+  volumes:
+    - ./config:/app/config
+    - ./tests/perf/out:/perf:ro
+  depends_on:
+    redis:
+      condition: service_healthy
+    gateway:
+      condition: service_started
+    realtime-gateway:
+      condition: service_healthy
+  networks:
+    - foodiego-net
+
+services:
+  load-01:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-01.json
+  load-02:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-02.json
+  load-03:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-03.json
+  load-04:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-04.json
+  load-05:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-05.json
+  load-06:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-06.json
+  load-07:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-07.json
+  load-08:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-08.json
+  load-09:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-09.json
+  load-10:
+    <<: *load
+    environment:
+      <<: *load-env
+      SIM_ACCOUNTS_FILE: /perf/drivers-10.json

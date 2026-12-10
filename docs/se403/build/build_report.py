@@ -1166,7 +1166,7 @@ def add_toc_field(doc, title: str, instr: str, hint: str) -> None:
 
 
 def add_front_lists(doc) -> None:
-    add_toc_field(doc, "Table of Contents", 'TOC \\o "1-3" \\h \\z \\u', "Table of contents: open in Word and update fields (F9).")
+    add_toc_field(doc, "Table of Contents", 'TOC \\o "1-2" \\h \\z \\u', "Table of contents: open in Word and update fields (F9).")
     add_toc_field(doc, "List of Figures", 'TOC \\h \\z \\c "Figure"', "List of figures: open in Word and update fields (F9).")
     add_toc_field(doc, "List of Tables", 'TOC \\h \\z \\c "Table"', "List of tables: open in Word and update fields (F9).")
 

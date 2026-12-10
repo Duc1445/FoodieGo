@@ -57,7 +57,7 @@ class ReportFormat(unittest.TestCase):
 
     def test_three_toc_fields_and_front_headings_outside_toc(self):
         toc = [i for i in self.instr() if i.startswith("TOC")]
-        self.assertEqual(toc, ['TOC \\o "1-3" \\h \\z \\u', 'TOC \\h \\z \\c "Figure"', 'TOC \\h \\z \\c "Table"'])
+        self.assertEqual(toc, ['TOC \\o "1-2" \\h \\z \\u', 'TOC \\h \\z \\c "Figure"', 'TOC \\h \\z \\c "Table"'])
         for p in self.doc.paragraphs:
             if p.text in ("Table of Contents", "List of Figures", "List of Tables"):
                 self.assertFalse(p.style.name.startswith("Heading"), p.text)

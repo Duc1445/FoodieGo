@@ -21,7 +21,9 @@ const TARGET = { replayMs: 5000 };
 const DEAD_ZONE_S = 45;
 const REPLAY_POINTS = 15;
 const HUE_ORDERS = 50;
-const FLEET = { perContainer: 298, containers: 10 }; // 2,980 bots + 20 probes = 3,000 drivers
+const POLL_MS = 5000; // 10 customers polled every 300 ms used up the gateway's 5000/15 min per-IP budget in under 3 min
+// Default 2,980 bots + 20 probes = 3,000 drivers; E4_PER_CONTAINER lowers it when the gateway saturates (recorded in the result).
+const FLEET = { perContainer: Number(process.env.E4_PER_CONTAINER) || 298, containers: 10 };
 const SIM = JSON.parse(readFileSync(join(REPO_ROOT, 'scripts', 'demo', 'data', 'v1', 'sim-accounts.json'), 'utf8'));
 const DONE = ['DELIVERED', 'CANCELLED', 'FAILED'];
 const MATCHED = ['ASSIGNED', 'PICKED_UP', 'DELIVERED'];
@@ -77,7 +79,7 @@ async function partA(admin, log) {
 
 async function partB(admin, log) {
   await setFleet(FLEET.perContainer);
-  await waitOnline(admin, FLEET.perContainer * FLEET.containers, 240_000);
+  const onlineAtStart = await waitOnline(admin, FLEET.perContainer * FLEET.containers, 240_000);
   // The snapshot `lost` flag is BUSY-only, so read the last-ping time itself: gf:drv:<id>.ts is written on every accepted
   // ping (apps/location-service/src/ingest.js:40). Stale = online driver in gf:geo:danang silent for > 10 s (LOST_MS).
   const redis = createClient({ url: process.env.REDIS_URL || 'redis://:redis123@localhost:6379' });
@@ -100,7 +102,7 @@ async function partB(admin, log) {
   } finally { await redis.quit().catch(() => {}); }
   log(`E4b staleIdlePeak ${staleIdlePeak}, after 60 s ${staleIdleAfter60s}`);
   await setBots(admin, DANANG.city, 0).catch(() => {});
-  return { botsSilenced: 20 * FLEET.containers, staleIdlePeak, staleIdleAfter60s };
+  return { botsTarget: FLEET.perContainer * FLEET.containers, onlineAtStart, botsSilenced: 20 * FLEET.containers, staleIdlePeak, staleIdleAfter60s };
 }
 
 async function partC(admin, log) {
@@ -126,13 +128,13 @@ async function partC(admin, log) {
       await Promise.all(booked.map(async (b, i) => {
         const id = b.order?.id || b.order?.orderId;
         if (!id) return;
-        const o = await waitStatus(id, MATCHED, batch[i].token, 60_000).catch(() => null);
+        const o = await waitStatus(id, MATCHED, batch[i].token, 60_000, POLL_MS).catch(() => null);
         if (!o) return;
         matched += 1;
         const did = orderDriverId(o);
         if (did && !hueDrivers.has(did)) wrongDriver += 1;
         // let the bot finish the trip so the customer can book again; cancel if it takes too long
-        const fin = await waitStatus(id, DONE, batch[i].token, 180_000).catch(() => null);
+        const fin = await waitStatus(id, DONE, batch[i].token, 180_000, POLL_MS).catch(() => null);
         if (!fin) await gw('POST', `/api/v1/orders/${id}/cancel`, { token: batch[i].token, body: {} });
       }));
       log(`E4c round ${round}: placed ${placed}, matched ${matched}`);

@@ -118,14 +118,14 @@ export async function getOrderRaw(token, orderId) {
   return res.status === 200 ? unwrap(res.data) : null;
 }
 
-export async function waitStatus(orderId, status, token, timeoutMs = 20_000) {
+export async function waitStatus(orderId, status, token, timeoutMs = 20_000, intervalMs = 300) {
   const targets = Array.isArray(status) ? status : [status];
   return waitFor(
     async () => {
       const o = await getOrderRaw(token, orderId);
       return o && targets.includes(String(o.status).toUpperCase()) ? o : false;
     },
-    { timeoutMs, intervalMs: 300, label: `order ${orderId} in [${targets.join(',')}]` }
+    { timeoutMs, intervalMs, label: `order ${orderId} in [${targets.join(',')}]` }
   );
 }
 

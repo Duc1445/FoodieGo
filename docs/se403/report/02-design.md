@@ -8,7 +8,7 @@ For every architecturally significant requirement (ASR-1 to ASR-5) and for QA-05
 
 | ASR / QA | Candidate tactics (Bass et al.) | Chosen tactic and where it lives | Rationale | Negative impact on other QAs |
 |---|---|---|---|---|
-| QA-01 (H,H) ASR-1 Performance | 1. Maintain multiple copies of data (Redis GEO) 2. Introduce concurrency (two dispatchers) 3. Bound queue sizes (city radius) | Redis GEO plus two dispatcher instances. `GEOSEARCH` by radius, nearest first, at most 50 candidates. Each dispatcher claims at most 6 jobs every 200 ms. | Running Haversine over thousands of drivers in PostgreSQL during a burst cannot meet 10 s. Redis answers a radius query in under 2 ms. | Consistency and complexity. Two dispatchers can race for one order (QA-03). A position can be up to one ping old. |
+| QA-01 (H,H) ASR-1 Performance | 1. Maintain multiple copies of data (Redis GEO) 2. Introduce concurrency (two dispatchers) 3. Bound queue sizes (city radius) | Redis GEO plus two dispatcher instances. `GEOSEARCH` by radius, nearest first, at most 50 candidates. Each dispatcher claims at most 6 jobs every 200 ms. | Running Haversine over thousands of drivers in PostgreSQL during a burst cannot meet 10 s. Redis keeps the index in memory, so a radius query is far cheaper than a PostgreSQL scan. | Consistency and complexity. Two dispatchers can race for one order (QA-03). A position can be up to one ping old. |
 | QA-02 (H,H) ASR-2 Reliability | 1. State resynchronization (buffered client replay) 2. Longer timeout margin (grace window) 3. Roll back at once | State resynchronization plus a grace window. The driver app queues failed pings and sends them as one batch of up to 200. `dispatch-service` keeps a PICKED_UP trip when the driver is silent, and alerts the customer only after 120 s (`GIVE_UP_LOST_MS`). | Cancelling a trip on a 45 s cellular drop would throw away valid deliveries. | Staleness. A really abandoned trip stays open until the 1-hour stuck sweep flags it for an admin. |
 | QA-03 (H,H) and QA-08 (M,H) ASR-3 Reliability and fault tolerance | 1. Pessimistic row lock in PostgreSQL 2. Lease plus heartbeat plus fencing token 3. One leader dispatcher | Lease plus fencing token (ADR-008). Jobs sit in a Redis queue with a 2 s lease. A reclaim sweep runs every 500 ms. Each offer takes a new number from `INCR gf:fencing`. `order-service` rejects any write whose token is not newer than the stored `dispatch_fencing_token` (409 `STALE_FENCING_TOKEN`). | One leader fails QA-08. A row lock in the shared database would tie hot matching to the order tables. The fenced write is checked under the order row lock, so a stalled dispatcher cannot overwrite a newer decision. | Extra round trips (one `INCR`, one HTTP call to `order-service` per assignment) and more sweeper code. |
 | QA-04 (H,H) ASR-4 Scalability and modifiability | 1. Parameterize in config (`cities.json`) 2. Split module per city 3. Fork the code per city | Parameterize. `config/cities.json` holds bounding box, fares, surge threshold, search radii, offer and search timeouts. Redis keys carry the city (`gf:geo:<city>`). Services reload the file when its modification time changes. | A fork per city drifts. One file lets us switch Hue on without touching code. | A bad edit to the file can disable a city. We rely on the validation in `loadCities` and on review of the file. |
@@ -54,7 +54,7 @@ Delivery rule. On the transactional plane, events are at least once with a trans
 
 | Criterion | Redis GEO with a key per city (chosen) | PostGIS (`ST_DWithin`, GiST) | Own geohash or H3 grid in app memory |
 |---|---|---|---|
-| Write throughput at 1,000 updates/s | `GEOADD` in RAM, well under a millisecond | Index churn and dead tuples in the shared PostgreSQL | Fast in process, but two dispatchers cannot share it without a sync protocol |
+| Write throughput at 1,000 updates/s | `GEOADD` in RAM | Index churn and dead tuples in the shared PostgreSQL | Fast in process, but two dispatchers cannot share it without a sync protocol |
 | Radius query (2, 5, 8 km) | `GEOSEARCH ... BYRADIUS ... ASC COUNT 50` | Accurate, slower under database contention | Needs custom neighbour handling at cell edges |
 | Many cities (Da Nang, Hue) | Native key per city: `gf:geo:danang`, `gf:geo:hue` | Needs partitioning or a `city_id` filter everywhere | Needs state replication across copies |
 | Verdict | Accepted. No new database product, shared by both dispatchers | Rejected for hot GPS | Rejected. The surge ratio is computed from queue and driver counts per city instead |
@@ -162,7 +162,7 @@ If a dispatcher dies, its leases are not renewed. Within 2 s they lapse. The rec
 
 ## 2.7 Code-to-architecture mapping
 
-Every path below exists in the repository. We checked each one with `Test-Path`.
+Every path below exists in the repository.
 
 | Building block | Path | Responsibility |
 |---|---|---|

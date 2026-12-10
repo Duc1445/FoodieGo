@@ -102,9 +102,9 @@ All diagrams use one legend:
 ### 2.5.1 View inventory and narratives
 
 1. C4 Level 1, system context (`c4-l1-context.png`). FoodieGo serves four kinds of people (customer, driver, restaurant, operations admin). Outside systems are map tiles for the live map and a payment provider. Cash on delivery is the main path. VNPay is not implemented, so the payment provider is shown as a mock gateway that sends signed webhooks.
-2. C4 Level 2, containers (`c4-l2-container.png`). The web SPA (nginx, port 80 in Compose) talks to the API gateway (3000). The gateway routes to identity (3001), restaurant (3002), order (3003), payment (3005), chat-review (3006), location (3007) and dispatch (3008, reached by the alias `dispatch`). Inventory (3004) is reached through events. The browser also opens a WebSocket straight to `realtime-gateway` (3009). PostgreSQL 15, RabbitMQ 3 and Redis 7 are shared infrastructure. `driver-bot` is a test tool that logs in as drivers.
+2. C4 Level 2, containers (`c4-l2-container.png`). The web SPA (nginx, on port 8080 locally and port 80 in the base compose file) talks to the API gateway (3000). The gateway routes to identity (3001), restaurant (3002), order (3003), payment (3005), chat-review (3006), location (3007) and dispatch (3008, reached by the alias `dispatch`). Inventory (3004) is reached through events. The browser also opens a WebSocket straight to `realtime-gateway` (3009). PostgreSQL 15, RabbitMQ 3 and Redis 7 are shared infrastructure. `driver-bot` is a test tool that logs in as drivers.
 3. C4 Level 3, components of dispatch-service (`c4-l3-dispatch.png`). Eight parts: intake (RabbitMQ consumer and startup reconcile), job queue (Redis sorted sets and Lua scripts), matcher (GEO search and driver lock), offer manager (offers, accept, decline, expiry), fenced order client, surge calculator, sweepers (silent driver, 15 min limit, stuck trip), and city config reader.
-4. Deployment view (`deployment.png`). One Docker Compose network, `foodiego-net`. Both dispatch copies use the same image and the same Redis. Prometheus, Grafana, Loki, Promtail and Tempo observe the stack.
+4. Deployment view (`deployment.png`). One Docker Compose network, `foodiego-net`. The demo stack runs 21 long-running containers (24 compose services, counting the one-shot migration runner and the optional SonarQube pair). Both dispatch copies use the same image and the same Redis. Prometheus, Grafana, Loki, Promtail and Tempo observe the stack.
 5. Sequence 1: matching, offer and fenced assignment (`seq-matching-offer.png`). Traces QA-01, QA-03 and QA-08. See section 2.6.
 6. Sequence 2: GPS stream, live map and signal drop (`seq-gps-realtime.png`). Traces QA-06 and QA-02. See section 2.6.
 7. State machine (`state-machine.png`). The table in section 2.4 as a diagram.
@@ -166,7 +166,7 @@ Every path below exists in the repository. We checked each one with `Test-Path`.
 
 | Building block | Path | Responsibility |
 |---|---|---|
-| Web SPA | `apps/web/src` | React app for customer, driver, merchant and admin. Served by nginx (`apps/web/nginx.conf`). |
+| Web SPA | `apps/web/src` | React app for customer, driver, merchant and admin. Served by nginx (`apps/web/nginx.conf`) on port 8080 locally. |
 | Web realtime client | `apps/web/src/shared/realtime/useRealtime.ts` | WebSocket with bearer sub-protocol, backoff reconnect, unpacks `batch` frames. |
 | Web driver GPS | `apps/web/src/driver/hooks/useDriverGps.ts` | Sends the position every 3 s and replays failed sends as one batch. |
 | API gateway | `apps/gateway/src/app.js` | Single entry (3000): JWT, CORS, rate limit, proxy to services. |

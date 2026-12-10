@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cityWatch } from '../lib/collect.mjs';
+import { cityWatch, restartGateway } from '../lib/collect.mjs';
 import { setFleet, waitOnline } from '../lib/fleet.mjs';
 import { createClient } from 'redis';
 import { keys } from '../../../packages/realtime/src/index.js';
@@ -104,6 +104,8 @@ async function partB(admin, log) {
 }
 
 async function partC(admin, log) {
+  // parts A and B polled from this host's IP; reset the in-memory per-IP limiter (5000/15 min) so part C's polling is not refused
+  await restartGateway();
   const customers = SIM.customers.filter((c) => c.cityId === 'hue');
   const sessions = await Promise.all(customers.map((c) => login(c.email, CONFIG.DEMO_PASSWORD)));
   const items = [];

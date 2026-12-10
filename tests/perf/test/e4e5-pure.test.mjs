@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayBatch, countCrossCity } from '../lib/deadzone-math.mjs';
+import { replayBatch, countCrossCity, countIdLeaks } from '../lib/deadzone-math.mjs';
 
 test('replay batch has 15 ordered points on the route', () => {
   const b = replayBatch([[16.05, 108.2], [16.06, 108.21]], 15, 100_000, 3000);
@@ -20,3 +20,5 @@ test('replay follows a bent polyline', () => {
 });
 test('cross-city items are counted', () =>
   assert.equal(countCrossCity([{ cityId: 'danang' }, { cityId: 'hue' }, {}], 'danang'), 1));
+test('id leaks count distinct foreign drivers', () =>
+  assert.equal(countIdLeaks([{ driverId: 'h1' }, { driverId: 'h1' }, { driverId: 'd1' }], new Set(['h1'])), 1));

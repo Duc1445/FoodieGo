@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cityWatch } from '../lib/collect.mjs';
 import { setFleet, waitOnline } from '../lib/fleet.mjs';
-import { replayBatch, countCrossCity } from '../lib/deadzone-math.mjs';
+import { createClient } from 'redis';
+import { keys } from '../../../packages/realtime/src/index.js';
+import { replayBatch, countCrossCity, countIdLeaks } from '../lib/deadzone-math.mjs';
 import {
   DANANG, HUE, adminToken, bookRide, demoAction, driverStatus, driverTakesOrder, getOrderRaw, orderDriverId,
   ping, setBots, snapshot, startBots, waitStatus,
@@ -76,36 +78,49 @@ async function partA(admin, log) {
 async function partB(admin, log) {
   await setFleet(FLEET.perContainer);
   await waitOnline(admin, FLEET.perContainer * FLEET.containers, 240_000);
-  const lostNow = async () => (await snapshot(admin, DANANG.city)).drivers.filter((d) => d.lost).length;
+  // The snapshot `lost` flag is BUSY-only, so read the last-ping time itself: gf:drv:<id>.ts is written on every accepted
+  // ping (apps/location-service/src/ingest.js:40). Stale = online driver in gf:geo:danang silent for > 10 s (LOST_MS).
+  const redis = createClient({ url: process.env.REDIS_URL || 'redis://:redis123@localhost:6379' });
+  await redis.connect();
+  const staleNow = async () => {
+    const ids = await redis.zRange(keys.geo(DANANG.city), 0, -1);
+    const rows = await Promise.all(ids.map((id) => redis.hmGet(keys.drv(id), ['ts', 'online'])));
+    const now = Date.now();
+    return rows.filter(([ts, on]) => on !== '0' && ts && now - Number(ts) > 10_000).length;
+  };
   const res = await demoAction(admin, 'dead-zone', { city: DANANG.city, count: 20, seconds: DEAD_ZONE_S });
   if (res.status !== 202) throw new Error(`dead-zone: ${res.status} ${res.text}`);
   const t0 = Date.now();
-  let greyPeak = 0;
-  while (Date.now() - t0 < (DEAD_ZONE_S + 5) * 1000) { greyPeak = Math.max(greyPeak, await lostNow()); await sleep(3000); }
-  await sleep(Math.max(0, t0 + (DEAD_ZONE_S + 60) * 1000 - Date.now()));
-  const greyAfter60s = await lostNow();
-  log(`E4b greyPeak ${greyPeak}, after 60 s ${greyAfter60s}`);
+  let staleIdlePeak = 0;
+  let staleIdleAfter60s;
+  try {
+    while (Date.now() - t0 < (DEAD_ZONE_S + 5) * 1000) { staleIdlePeak = Math.max(staleIdlePeak, await staleNow()); await sleep(3000); }
+    await sleep(Math.max(0, t0 + (DEAD_ZONE_S + 60) * 1000 - Date.now()));
+    staleIdleAfter60s = await staleNow();
+  } finally { await redis.quit().catch(() => {}); }
+  log(`E4b staleIdlePeak ${staleIdlePeak}, after 60 s ${staleIdleAfter60s}`);
   await setBots(admin, DANANG.city, 0).catch(() => {});
-  return { botsSilenced: 20 * FLEET.containers, greyPeak, greyAfter60s };
+  return { botsSilenced: 20 * FLEET.containers, staleIdlePeak, staleIdleAfter60s };
 }
 
 async function partC(admin, log) {
   const customers = SIM.customers.filter((c) => c.cityId === 'hue');
   const sessions = await Promise.all(customers.map((c) => login(c.email, CONFIG.DEMO_PASSWORD)));
-  const seenDn = new Set();
   const items = [];
   const watch = cityWatch(admin, DANANG.city);
-  watch.on('LocationUpdated', (it) => { items.push(it); seenDn.add(it.driverId); });
+  watch.on('LocationUpdated', (it) => items.push(it));
   const hueDrivers = new Set();
+  const hueInDn = new Set(); // Hue driver ids seen in the Da Nang snapshot
   let matched = 0; let wrongDriver = 0; let placed = 0;
-  await demoAction(admin, 'city', { id: 'hue', enabled: true });
   try {
+    await demoAction(admin, 'city', { id: 'hue', enabled: true });
     await startBots(admin, 'hue', 60);
     for (let round = 0; placed < HUE_ORDERS; round++) {
       const batch = sessions.slice(0, Math.min(sessions.length, HUE_ORDERS - placed));
       const booked = await Promise.all(batch.map((s) => bookRide(s.token, HUE.a, HUE.b).catch(() => ({ order: null }))));
       placed += batch.length;
       for (const d of (await snapshot(admin, 'hue')).drivers) hueDrivers.add(d.id);
+      for (const d of (await snapshot(admin, DANANG.city)).drivers) if (hueDrivers.has(d.id)) hueInDn.add(d.id);
       await Promise.all(booked.map(async (b, i) => {
         const id = b.order?.id || b.order?.orderId;
         if (!id) return;
@@ -124,11 +139,11 @@ async function partC(admin, log) {
     watch.stop();
     await setBots(admin, 'hue', 0).catch(() => {});
     await demoAction(admin, 'city', { id: 'hue', enabled: false }).catch(() => {});
-    git('checkout', 'config/cities.json');
+    try { git('checkout', 'config/cities.json'); } catch (e) { log(`E4 WARNING: could not restore config/cities.json: ${e.message}`); }
   }
   // diff of the working tree vs HEAD, apps/ and packages/ only (lines of --stat)
   const codeChanges = git('diff', '--stat', 'HEAD', '--', 'apps', 'packages').split('\n').filter(Boolean).length;
-  return { orders: HUE_ORDERS, matched, crossCityLeaks: countCrossCity(items, DANANG.city) + wrongDriver, codeChanges };
+  return { orders: HUE_ORDERS, matched, crossCityLeaks: countIdLeaks(items, hueDrivers) + hueInDn.size + countCrossCity(items, DANANG.city) + wrongDriver, codeChanges };
 }
 
 export async function run(ctx) {

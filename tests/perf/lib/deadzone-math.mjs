@@ -17,3 +17,6 @@ export function replayBatch(route, n = 15, endMs, stepMs = 3000) {
 
 /** Items that carry a cityId other than the expected one (items without cityId do not count). */
 export const countCrossCity = (items, expectedCity) => items.filter((i) => i.cityId && i.cityId !== expectedCity).length;
+
+/** Items whose driverId is in ids (e.g. Hue drivers seen on the Da Nang channel). Counts distinct drivers. */
+export const countIdLeaks = (items, ids) => new Set(items.map((i) => i.driverId).filter((d) => ids.has(d))).size;

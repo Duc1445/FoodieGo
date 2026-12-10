@@ -7,9 +7,9 @@ import { percentiles, summarizeStatuses } from '../lib/stats.mjs';
 import { restartGateway } from '../lib/collect.mjs';
 import { adminToken, listAdminOrders } from '../../e2e/helpers/live.mjs';
 import { login } from '../../e2e/helpers/auth.mjs';
-import { addToCartAndCheckout } from '../../e2e/helpers/fixtures.mjs';
+import crypto from 'node:crypto';
 import { startService, stopService, waitForServiceHealth } from '../../e2e/helpers/docker.mjs';
-import { gw, sleep, unwrap } from '../../e2e/helpers/http.mjs';
+import { gw as rawGw, sleep, unwrap } from '../../e2e/helpers/http.mjs';
 import { CONFIG, REPO_ROOT } from '../../e2e/helpers/config.mjs';
 
 const TARGET = { successRate: 0.999 };
@@ -17,6 +17,12 @@ const ORDERS = 1000;
 const STOP_AT = 500;
 const WORKERS = 20; // one sim customer each: a cart belongs to one user, so workers must not share customers
 const CHAT = 'chat-review-service';
+// Gateway limiter: 5,000 requests / 15 min / IP (apps/gateway/src/app.js:37-39, /api/v1/location exempt). Stay well under.
+const BUDGET = 4700;
+const PER_ORDER = 3; // PUT cart item, (GET cart when PUT has no version), POST checkout; DELETE cart only after a failure
+const RESERVE = 200; // chat probes, final admin order pages, slack
+let gatewayRequests = 0;
+const gw = (...a) => { gatewayRequests += 1; return rawGw(...a); };
 const SIM = JSON.parse(readFileSync(join(REPO_ROOT, 'scripts', 'demo', 'data', 'v1', 'sim-accounts.json'), 'utf8'));
 
 export function plan() {
@@ -41,7 +47,10 @@ export async function run(ctx) {
   await restartGateway();
   const admin = ctx.adminTok ?? await adminToken();
   const customers = SIM.customers.filter((c) => c.cityId === 'danang').slice(0, WORKERS);
+  gatewayRequests = 0;
   const sessions = await Promise.all(customers.map((c) => login(c.email, CONFIG.DEMO_PASSWORD, { fresh: true })));
+  gatewayRequests += customers.length;
+  let aborted = null;
   const items = await menuItems();
 
   const placed = [];          // { orderId, status }
@@ -50,14 +59,33 @@ export async function run(ctx) {
   let outageOver = false;
   const probe = { orderId: null, token: null, ms: [], statuses: [] };
 
+  // One order = PUT item, POST checkout (cart version taken from the PUT answer, GET cart only as a fallback).
+  // The cart is known empty after a 201, so DELETE is only sent after a failed attempt.
+  async function placeOrder(w, menuItemId, state) {
+    const token = sessions[w].token;
+    if (!state.clean) { await gw('DELETE', '/api/v1/cart', { token }); state.clean = true; }
+    const put = await gw('PUT', '/api/v1/cart/items', { token, body: { menu_item_id: menuItemId, quantity: 1 } });
+    if (put.status >= 400) { state.clean = false; return { status: put.status, orderId: null }; }
+    let version = unwrap(put.data)?.version ?? unwrap(put.data)?.cartVersion;
+    if (version === undefined) version = unwrap((await gw('GET', '/api/v1/cart', { token })).data)?.version ?? 1;
+    const key = crypto.randomUUID();
+    const res = await gw('POST', '/api/v1/orders/checkout', {
+      token, headers: { 'Idempotency-Key': key },
+      body: { cartVersion: version, addressId: customers[w].addressId, paymentMethod: 'CASH', idempotencyKey: key },
+    });
+    const d = unwrap(res.data);
+    state.clean = res.status === 201;
+    return { status: res.status, orderId: d?.orderId || d?.id || null };
+  }
+
   async function worker(w) {
+    const state = { clean: false };
     for (;;) {
+      if (gatewayRequests + PER_ORDER + RESERVE > BUDGET) { aborted ??= 'rate-limit budget'; return; }
       const i = next++;
       if (i >= ORDERS) return;
       if (i === STOP_AT) { stopService(CHAT); chatStopped = true; log(`E5 stopped ${CHAT} at order ${i}`); }
-      const r = await addToCartAndCheckout(sessions[w].token, {
-        menuItemId: items[i % items.length], addressId: customers[w].addressId, paymentMethod: 'CASH',
-      }).catch((e) => ({ status: 0, orderId: null, err: String(e) }));
+      const r = await placeOrder(w, items[i % items.length], state).catch(() => ({ status: 0, orderId: null }));
       placed.push({ orderId: r.orderId, status: r.status });
       if (r.status === 201 && !probe.orderId) Object.assign(probe, { orderId: r.orderId, token: sessions[w].token });
     }
@@ -85,14 +113,19 @@ export async function run(ctx) {
 
   log('E5 checkouts done, waiting 60 s before reading final statuses');
   await sleep(60_000);
+  gatewayRequests += 30; // upper bound for the admin order pages below
   const final = new Map((await listAdminOrders(admin, { maxPages: 30 })).map((o) => [o.id, String(o.status).toUpperCase()]));
-  const succeeded = placed.filter((p) => p.status === 201 && p.orderId && final.get(p.orderId) !== 'FAILED').length;
+  // only orders present in the final list count; a missing order is not a success
+  const created = placed.filter((p) => p.status === 201 && p.orderId);
+  const missingFromList = created.filter((p) => !final.has(p.orderId)).length;
+  const succeeded = created.filter((p) => final.has(p.orderId) && final.get(p.orderId) !== 'FAILED').length;
   const successRate = succeeded / ORDERS;
   return {
     target: TARGET, orders: ORDERS, chatStoppedAtOrder: STOP_AT, succeeded, successRate,
     chatDuringOutageMs: percentiles(probe.ms),
     chatDuringOutageStatuses: Object.fromEntries(Object.entries(Object.groupBy(probe.statuses, String)).map(([k, v]) => [k, v.length])),
+    missingFromList, gatewayRequests, ...(aborted ? { aborted } : {}),
     checkoutStatuses: summarizeStatuses(placed.map((p) => p.status)),
-    met: successRate >= TARGET.successRate,
+    met: !aborted && successRate >= TARGET.successRate,
   };
 }

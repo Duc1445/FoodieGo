@@ -98,8 +98,8 @@ With PostgreSQL row headers (about 24 B per row) and B-tree indexes, storing all
 ### 1.5.3 Storage retention decision (ADR-007)
 
 - Decision: do not store raw 3 s GPS history in PostgreSQL.
-- Hot state (Redis GEO plus a driver hash): only the latest coordinate and status per driver (`GEOADD gf:geo:{cityId}` and a `gf:drv:{driverId}` hash). For 3,000 drivers this is about 3,000 × 128 B, or 384 KB, far below 1 MB.
-- Cold audit trail (`driver_trail`): one breadcrumb every 15 s per driver, only while the driver has an active order. Assume 5,000 to 10,000 trips a day, 25 minutes on average, so 100 points per trip. That is 0.5 to 1 million rows a day. At about 150 B per row with indexes, this is roughly 75 to 150 MB/day, around 99% less than the 17.28 GB/day ceiling. A daily job deletes rows older than 30 days, so the table holds a steady 2 to 5 GB.
+- Hot state (Redis GEO plus a driver hash): only the latest coordinate and status per driver (`GEOADD gf:geo:{cityId}` and a `gf:drv:{driverId}` hash). For 3,000 drivers this is about 3,000 × 128 B (assumed size per driver), or 384 KB, far below 1 MB.
+- Cold audit trail (`driver_trail`): one breadcrumb every 15 s per driver, only while the driver has an active order. Assume 5,000 to 10,000 trips a day, 25 minutes on average, so 100 points per trip. That is 0.5 to 1 million rows a day. At an assumed 150 B per row with indexes, this is roughly 75 to 150 MB/day, around 99% less than the 17.28 GB/day ceiling. A daily job deletes rows older than 30 days, so the table holds a steady 2 to 5 GB.
 
 ## 1.6 Quality attribute scenarios (QA-01..QA-08)
 

@@ -5,7 +5,7 @@ CMU-SE 403 | FoodieGo: architecture diagram renderer (Pillow) for the merged sys
 Usage:
   python docs/se403/build/render_figures.py --diagrams   # 8 architecture PNGs
   python docs/se403/build/render_figures.py --check      # exit 1 if a PNG is missing or < 20 KB
-  python docs/se403/build/render_figures.py --charts     # (Task 8) needs the results JSON
+  python docs/se403/build/render_figures.py --charts <results.json>   # 6 result charts; --check --charts-too also checks them
 """
 
 from __future__ import annotations
@@ -21,8 +21,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 DIAGRAMS_DIR = ROOT_DIR / "docs" / "se403" / "figures"
-VERIFICATION_DIR = DIAGRAMS_DIR
-RESULTS_JSON = ROOT_DIR / "tests" / "perf" / "out" / "results.json"  # Task 8 may change this
 EXPECTED = ["c4-l1-context", "c4-l2-container", "c4-l3-dispatch", "deployment",
             "seq-matching-offer", "seq-gps-realtime", "state-machine", "utility-tree"]
 
@@ -997,212 +995,248 @@ def render_utility_tree() -> None:
     finish_canvas(img, DIAGRAMS_DIR / "utility-tree.png", W, H)
 
 # ==============================================================================
-# VERIFICATION CHARTS (--charts): Reads qa-verification-results.json dynamically
+# RESULT CHARTS (--charts <results.json>): 1600x900, drawn from the E1-E3 results
 # ==============================================================================
-def _dig(obj, *keys):
-    """Traverse nested dicts/lists flexibly without hardcoding numeric fallbacks."""
-    cur = obj
-    for k in keys:
-        if isinstance(cur, dict) and k in cur:
-            cur = cur[k]
-        else:
-            return None
-    return cur
+CHART_NAMES = ["chart-e1-throughput", "chart-e1-map-latency", "chart-e1-cpu",
+               "chart-e2-match-time", "chart-e2-surge", "chart-e3-failover"]
+CW, CH = 1600, 900
+PL, PR, PT, PB = 150, 1540, 130, 760   # plot box
+NAVY, TEAL, SLATE, MUTED, ORANGE = "#1E3A5F", "#0D9488", "#334155", "#64748B", "#A64D00"
+GRID = "#E2E8F0"
+SERIES = [NAVY, TEAL, "#7DD3C8"]
+_CF: dict = {}
 
 
-def _find_first(obj, candidate_paths: Sequence[Tuple[str, ...]]):
-    for path in candidate_paths:
-        val = _dig(obj, *path)
-        if val is not None:
-            return val
-    return None
+def _cf(kind: str):
+    if not _CF:
+        _CF.update(
+            title=_find_font(["segoeuib.ttf", "arialbd.ttf"], 34), sub=_find_font(["segoeui.ttf", "arial.ttf"], 20),
+            axis=_find_font(["segoeuib.ttf", "arialbd.ttf"], 22), tick=_find_font(["segoeui.ttf", "arial.ttf"], 20),
+            val=_find_font(["segoeuib.ttf", "arialbd.ttf"], 18), wm=_find_font(["segoeuib.ttf", "arialbd.ttf"], 150))
+    return _CF[kind]
 
 
-def render_charts() -> None:
-    if not RESULTS_JSON.exists():
-        raise FileNotFoundError(
-            f"Missing verification results file: {RESULTS_JSON}. Run node src/simulator/verify-qa.mjs first."
-        )
-    data = json.loads(RESULTS_JSON.read_text(encoding="utf-8"))
+def _txt(d, xy, s, kind, fill=SLATE, anchor="la"):
+    d.text(SP(xy), s, font=_cf(kind), fill=fill, anchor=anchor)
 
-    # Locate Exp 1, Exp 2, Exp 3 payloads flexibly across expected schemas
-    exp1 = _find_first(data, [
-        ("experiments", "exp1_gps_streaming"),
-        ("experiments", "exp1"),
-        ("exp1_gps_streaming",),
-        ("exp1",),
-        ("qa06",),
-    ])
-    exp2 = _find_first(data, [
-        ("experiments", "exp2_peak_burst_and_security"),
-        ("experiments", "exp2"),
-        ("exp2_peak_burst_and_security",),
-        ("exp2",),
-        ("qa01",),
-    ])
-    exp3 = _find_first(data, [
-        ("experiments", "exp3_concurrency_and_failover"),
-        ("experiments", "exp3"),
-        ("exp3_concurrency_and_failover",),
-        ("exp3",),
-        ("qa03_qa08",),
-    ])
 
-    if exp1 is None or exp2 is None or exp3 is None:
-        raise ValueError(f"Unexpected JSON structure in {RESULTS_JSON}; top keys={list(data.keys())}")
+def _fmt(v: float) -> str:
+    return f"{v:,.0f}" if abs(v) >= 100 or v == int(v) else f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) < 10 else f"{v:,.1f}"
 
-    # ---- Chart 1: Exp 1 Real E2E WS Latency (p50, p95, p99) + 2,000 ms SLA ----
-    lat = _find_first(exp1, [("e2eWsLatencyMs",), ("e2eLatencyMs",), ("wsLatencyMs",), ("latencyMs",)]) or exp1
-    p50 = float(_find_first(lat, [("p50",), ("p50Ms",)]))
-    p95 = float(_find_first(lat, [("p95",), ("p95Ms",)]))
-    p99 = float(_find_first(lat, [("p99",), ("p99Ms",)]))
-    throughput = float(_find_first(exp1, [("throughputMsgPerSec",), ("measuredThroughputMsgPerSec",), ("msgPerSec",)]))
-    coalesced = int(_find_first(exp1, [("coalescedCount",), ("coalesced",)]) or 0)
 
-    W1, H1 = 1500, 900
-    img1, draw1 = new_canvas(W1, H1)
-    draw_header(
-        draw1,
-        W1,
-        "Exp 1 (QA-06): Real End-to-End WebSocket Map Latency & GPS Throughput",
-        f"Measured Throughput: {throughput:,.1f} msg/s | Coalesced Stale Updates: {coalesced:,} | Target SLA: p95 <= 2,000 ms",
-        tag="Measured Telemetry",
-    )
+def _nice_max(v: float) -> Tuple[float, float]:
+    """(axis max, tick step) with 4-6 ticks."""
+    step = 10 ** math.floor(math.log10(v / 5 or 1))
+    for m in (1, 2, 2.5, 5, 10):
+        if v / (step * m) <= 6:
+            step *= m
+            break
+    return math.ceil(v / step) * step, step
 
-    # Plot frame
-    px1, py1, px2, py2 = 160, 165, 1380, 720
-    draw_round_rect(draw1, (px1 - 20, py1 - 20, px2 + 20, py2 + 45), radius=12, fill="#F8FAFC", outline="#CBD5E1", width=1.8)
 
-    sla1 = 2000.0
-    max_y1 = max(sla1 * 1.18, p99 * 1.25, 2400.0)
-    # Grid lines
-    for step_idx in range(6):
-        val = (max_y1 / 5.0) * step_idx
-        gy = py2 - (val / max_y1) * (py2 - py1)
-        draw1.line([SP((px1, gy)), SP((px2, gy))], fill="#E2E8F0", width=S(1.5))
-        lbl = f"{val:,.0f} ms"
-        lw, lh = text_size(draw1, lbl, FONTS.card_body)
-        draw1.text((S(px1 - 16) - lw, S(gy) - lh // 2), lbl, fill=C_TEXT_MUTED, font=FONTS.card_body)
+def _frame(title, subtitle, ylabel, xlabel, ymax, yfmt=_fmt, horizontal=False):
+    img, d = new_canvas(CW, CH)
+    _txt(d, (PL, 30), title, "title", NAVY)
+    _txt(d, (PL, 78), subtitle, "sub", MUTED)
+    y_of = lambda v: PB - (PB - PT) * v / ymax
+    if not horizontal:
+        _, step = _nice_max(ymax)
+        v = 0.0
+        while v <= ymax + 1e-9:
+            d.line([SP((PL, y_of(v))), SP((PR, y_of(v)))], fill=GRID if v else MUTED, width=S(1.5))
+            _txt(d, (PL - 12, y_of(v)), yfmt(v), "tick", MUTED, "rm")
+            v += step
+        d.line([SP((PL, PT)), SP((PL, PB))], fill=MUTED, width=S(1.5))
+    if ylabel:
+        lab = Image.new("RGBA", (S(PB - PT), S(34)), (255, 255, 255, 0))
+        ImageDraw.Draw(lab).text((S((PB - PT) / 2), S(17)), ylabel, font=_cf("axis"), fill=SLATE, anchor="mm")
+        img.paste(lab.rotate(90, expand=True), (S(28), S(PT)), lab.rotate(90, expand=True))
+    if xlabel:
+        _txt(d, ((PL + PR) / 2, PB + 82), xlabel, "axis", SLATE, "ma")
+    return img, d, y_of
 
-    # Bars
-    bars1 = [("p50 Latency", p50, C_TEAL_V2), ("p95 Latency (SLA)", p95, C_BLUE_DATA), ("p99 Latency", p99, "#0F766E")]
-    bar_w = 180
-    spacing = (px2 - px1) / (len(bars1) + 1)
-    for i, (name, val, col) in enumerate(bars1):
-        cx = px1 + spacing * (i + 1)
-        bh = (val / max_y1) * (py2 - py1)
-        by = py2 - bh
-        draw1.rounded_rectangle(SBOX((cx - bar_w / 2, by, cx + bar_w / 2, py2)), radius=S(8), fill=col)
-        v_txt = f"{val:,.1f} ms"
-        vw, vh = text_size(draw1, v_txt, FONTS.zone)
-        draw1.text((S(cx) - vw // 2, S(by - 8) - vh), v_txt, fill=C_TEXT, font=FONTS.zone)
-        nw, _ = text_size(draw1, name, FONTS.card_title)
-        draw1.text((S(cx) - nw // 2, S(py2 + 12)), name, fill=C_TEXT, font=FONTS.card_title)
 
-    # SLA line (2,000 ms)
-    sla_y1 = py2 - (sla1 / max_y1) * (py2 - py1)
-    draw_dashed_line(draw1, (px1, sla_y1), (px2, sla_y1), color=C_RED_ERR, width=3, dash=12, gap=7)
-    draw_pill(draw1, px2 - 145, sla_y1 - 18, "SLA Threshold: 2,000 ms", fill=C_RED_FILL, text_color=C_RED_ERR, border=C_RED_ERR, font=FONTS.legend)
+def _target_h(d, y, label, x0=PL, x1=PR, below=False):
+    if below:
+        y += 42
+    draw_dashed_line(d, (x0, y - (42 if below else 0)), (x1, y - (42 if below else 0)), color=ORANGE, width=3, dash=14, gap=9)
+    w, _ = text_size(d, label, _cf("val"))
+    w /= SCALE
+    d.rounded_rectangle(SBOX((x0 + 8, y - 36, x0 + w + 30, y - 6)), radius=S(6), fill="#FFF7ED")
+    _txt(d, (x0 + 19, y - 21), label, "val", ORANGE, "lm")
 
-    # Annotation box
-    draw_pill(
-        draw1,
-        W1 / 2,
-        825,
-        f"PASS: Measured throughput {throughput:,.1f} msg/s (>= 1,000 msg/s) | p95 E2E WS Latency {p95:,.1f} ms (<= 2,000 ms)",
-        fill=C_V2_FILL,
-        text_color=C_TEAL_V2,
-        border=C_TEAL_V2,
-        font=FONTS.zone,
-        pad_x=22,
-        pad_y=10,
-    )
-    finish_canvas(img1, VERIFICATION_DIR / "chart-e2e-latency.png", W1, H1)
 
-    # ---- Chart 2: Exp 2 (800-order burst) & Exp 3 (Dual-dispatcher failover) ----
-    m_lat = _find_first(exp2, [("matchingLatencyMs",), ("latencyMs",)]) or exp2
-    m_p50 = float(_find_first(m_lat, [("p50",), ("p50Ms",)]))
-    m_p95 = float(_find_first(m_lat, [("p95",), ("p95Ms",)]))
-    total_orders = int(_find_first(exp2, [("totalOrders",), ("ordersSubmitted",), ("orderCount",)]) or 800)
+def _legend(d, items, x=None, y=100):
+    x = PR if x is None else x
+    for name, col in reversed(items):
+        w = text_size(d, name, _cf("tick"))[0] / SCALE
+        x -= w
+        _txt(d, (x, y), name, "tick", SLATE, "lm")
+        d.rectangle(SBOX((x - 30, y - 9, x - 12, y + 9)), fill=col)
+        x -= 52
 
-    failover_ms = float(_find_first(exp3, [("failover", "failoverRecoveryMs"), ("failoverRecoveryMs",), ("recoveryMs",)]))
-    lost_orders = int(_find_first(exp3, [("failover", "lostOrders"), ("lostOrders",)]) or 0)
-    double_assigned = int(
-        _find_first(exp3, [("concurrencyRace", "doubleAssigned"), ("race", "doubleAssigned"), ("failover", "doubleAssigned"), ("doubleAssigned",)]) or 0
-    )
 
-    W2, H2 = 1600, 900
-    img2, draw2 = new_canvas(W2, H2)
-    draw_header(
-        draw2,
-        W2,
-        "Exp 2 & Exp 3 (QA-01, QA-03, QA-08): 800-Order Peak Burst & Dual-Dispatcher Failover",
-        f"Measured Peak Burst ({total_orders} orders) & Hard-Kill (SIGKILL) Failover Recovery vs. 10,000 ms SLA",
-        tag="Measured Telemetry",
-    )
+def _save(img, name, sample):
+    if sample:
+        ov = Image.new("RGBA", img.size, (255, 255, 255, 0))
+        t = Image.new("RGBA", (S(1300), S(260)), (255, 255, 255, 0))
+        ImageDraw.Draw(t).text((S(650), S(130)), "SAMPLE DATA", font=_cf("wm"), fill=(71, 85, 105, 85), anchor="mm")
+        t = t.rotate(24, expand=True, resample=Image.Resampling.BICUBIC)
+        ov.paste(t, ((img.width - t.width) // 2, (img.height - t.height) // 2), t)
+        img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+    finish_canvas(img, DIAGRAMS_DIR / f"{name}.png", CW, CH)
 
-    sla2 = 10000.0
-    max_y2 = max(sla2 * 1.15, m_p95 * 1.2, failover_ms * 1.2, 11500.0)
 
-    panels = [
-        (
-            "Panel A: Exp 2 Peak Matching (QA-01)",
-            (95, 165, 765, 710),
-            [("p50 Match", m_p50, C_TEAL_V2), ("p95 Match (SLA)", m_p95, C_BLUE_DATA)],
-            f"p95 = {m_p95:,.1f} ms <= 10,000 ms SLA",
-        ),
-        (
-            "Panel B: Exp 3 SIGKILL Failover (QA-03 / QA-08)",
-            (855, 165, 1525, 710),
-            [("Failover Recovery", failover_ms, "#0F766E")],
-            f"Recovery = {failover_ms:,.1f} ms | Lost: {lost_orders} | Double-Assigned: {double_assigned}",
-        ),
-    ]
+def _xcat(d, labels, n_groups):
+    gw = (PR - PL) / n_groups
+    for i, lab in enumerate(labels):
+        _txt(d, (PL + gw * (i + .5), PB + 14), lab, "tick", SLATE, "ma")
+    return gw
 
-    for ptitle, (ax1, ay1, ax2, ay2), pbars, footer_txt in panels:
-        draw_round_rect(draw2, (ax1 - 45, ay1 - 40, ax2 + 30, ay2 + 75), radius=12, fill="#F8FAFC", outline="#CBD5E1", width=1.8)
-        pw_t, _ = text_size(draw2, ptitle, FONTS.zone)
-        draw2.text((S((ax1 + ax2) / 2) - pw_t // 2, S(ay1 - 28)), ptitle, fill=C_TEXT, font=FONTS.zone)
 
-        for step_idx in range(6):
-            val = (max_y2 / 5.0) * step_idx
-            gy = ay2 - (val / max_y2) * (ay2 - ay1)
-            draw2.line([SP((ax1 + 35, gy)), SP((ax2, gy))], fill="#E2E8F0", width=S(1.5))
-            lbl = f"{val / 1000:.1f}s"
-            lw, lh = text_size(draw2, lbl, FONTS.card_body)
-            draw2.text((S(ax1 + 26) - lw, S(gy) - lh // 2), lbl, fill=C_TEXT_MUTED, font=FONTS.card_body)
+def _grouped(d, y_of, groups, series_vals, gw, fmt):
+    k = len(series_vals)
+    bw = min(70, gw * 0.7 / k)
+    for g in range(len(groups)):
+        x0 = PL + gw * (g + .5) - bw * k / 2
+        for s, vals in enumerate(series_vals):
+            v = vals[g]
+            if v is None:
+                continue
+            bx = x0 + s * bw
+            d.rectangle(SBOX((bx + 3, y_of(v), bx + bw - 3, PB)), fill=SERIES[s])
+            _txt(d, (bx + bw / 2, y_of(v) - 6), fmt(v), "val", SLATE, "ms")
 
-        sp = (ax2 - (ax1 + 40)) / (len(pbars) + 1)
-        bw = 155
-        for idx, (bname, bval, bcol) in enumerate(pbars):
-            cx = (ax1 + 40) + sp * (idx + 1)
-            bh = max(4.0, (bval / max_y2) * (ay2 - ay1))
-            by = ay2 - bh
-            draw2.rounded_rectangle(SBOX((cx - bw / 2, by, cx + bw / 2, ay2)), radius=S(8), fill=bcol)
-            vtxt = f"{bval:,.1f} ms"
-            vw, vh = text_size(draw2, vtxt, FONTS.zone)
-            draw2.text((S(cx) - vw // 2, S(by - 8) - vh), vtxt, fill=C_TEXT, font=FONTS.zone)
-            nw, _ = text_size(draw2, bname, FONTS.card_title)
-            draw2.text((S(cx) - nw // 2, S(ay2 + 12)), bname, fill=C_TEXT, font=FONTS.card_title)
 
-        sla_y2 = ay2 - (sla2 / max_y2) * (ay2 - ay1)
-        draw_dashed_line(draw2, (ax1 + 35, sla_y2), (ax2, sla_y2), color=C_RED_ERR, width=2.8, dash=12, gap=6)
-        draw_pill(draw2, ax2 - 110, sla_y2 - 16, "SLA: 10,000 ms", fill=C_RED_FILL, text_color=C_RED_ERR, border=C_RED_ERR, font=FONTS.badge)
-        draw_pill(draw2, (ax1 + ax2) / 2, ay2 + 52, footer_txt, fill=C_V2_FILL, text_color=C_TEAL_V2, border=C_TEAL_V2, font=FONTS.edge)
+def chart_throughput(r, sample):
+    e1 = r["E1"]; tl = e1["timeline"]; tgt = e1["target"]["acceptedPerS"]
+    ymax, _ = _nice_max(max(max(p["acceptedPerS"] for p in tl), tgt) * 1.15)
+    xmax = max(p["t"] for p in tl) + 10
+    img, d, y_of = _frame("E1: accepted GPS pings per second", "Gateway ping rate while the driver fleet grows in steps",
+                          "Accepted pings per second", "Time since start of run (s)", ymax)
+    x_of = lambda t: PL + (PR - PL) * t / xmax
+    t = 0
+    for s in e1["steps"]:
+        d.line([SP((x_of(t), PT)), SP((x_of(t), PB))], fill=GRID, width=S(1.5))
+        _txt(d, (x_of(t) + 8, PT + 6), f"{s['drivers']:,} drivers", "tick", MUTED)
+        t += s["durationS"]
+    for v in range(0, xmax + 1, 60 if xmax <= 700 else 120):
+        _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
+    d.line([SP((x_of(p["t"]), y_of(p["acceptedPerS"]))) for p in tl], fill=TEAL, width=S(4), joint="curve")
+    _target_h(d, y_of(tgt), f"Target {tgt:,} pings/s")
+    _save(img, "chart-e1-throughput", sample)
 
-    draw_pill(
-        draw2,
-        W2 / 2,
-        835,
-        f"PASS: Exp 2 p95 = {m_p95:,.1f} ms (<= 10s) | Exp 3 Failover = {failover_ms:,.1f} ms (<= 10s), {lost_orders} lost, {double_assigned} double-assigned",
-        fill=C_V2_FILL,
-        text_color=C_TEAL_V2,
-        border=C_TEAL_V2,
-        font=FONTS.zone,
-        pad_x=22,
-        pad_y=10,
-    )
-    finish_canvas(img2, VERIFICATION_DIR / "chart-burst-failover.png", W2, H2)
+
+def chart_map_latency(r, sample):
+    e1 = r["E1"]; steps = e1["steps"]; tgt = e1["target"]["mapP95Ms"]
+    ymax, _ = _nice_max(max(max(s["mapLatencyMs"][k] or 0 for k in ("p50", "p95", "p99")) for s in steps + [{"mapLatencyMs": {"p50": 0, "p95": tgt, "p99": 0}}]) * 1.15)
+    img, d, y_of = _frame("E1: map latency by fleet size", "Time from a driver ping to the same position arriving at a map viewer",
+                          "Latency (ms)", "Online drivers", ymax)
+    _legend(d, [("p50", SERIES[0]), ("p95", SERIES[1]), ("p99", SERIES[2])])
+    gw = _xcat(d, [f"{s['drivers']:,}" for s in steps], len(steps))
+    _grouped(d, y_of, steps, [[s["mapLatencyMs"][k] for s in steps] for k in ("p50", "p95", "p99")], gw, _fmt)
+    _target_h(d, y_of(tgt), f"Target p95 {tgt:,} ms", PL, PR)
+    _save(img, "chart-e1-map-latency", sample)
+
+
+def chart_cpu(r, sample):
+    rows = sorted(r["E1"]["cpuByContainer"], key=lambda c: -c["cpuPctAvg"])[:12]
+    xmax, step = _nice_max(max(max(c["cpuPctAvg"] for c in rows), 100) * 1.12)
+    img, d, _ = _frame("E1: CPU by container at peak load", "Average CPU over the run, 12 busiest containers (100% = one core)",
+                       None, "Average CPU (% of one core)", xmax, horizontal=True)
+    lw = 330; x0 = PL + lw
+    x_of = lambda v: x0 + (PR - x0 - 20) * v / xmax
+    v = 0.0
+    while v <= xmax + 1e-9:
+        d.line([SP((x_of(v), PT)), SP((x_of(v), PB))], fill=GRID if v else MUTED, width=S(1.5))
+        _txt(d, (x_of(v), PB + 14), _fmt(v), "tick", MUTED, "ma")
+        v += step
+    rh = (PB - PT) / len(rows)
+    for i, c in enumerate(rows):
+        yc = PT + rh * (i + .5)
+        name = c["name"].replace("foodiego-", "")
+        _txt(d, (x0 - 14, yc), name, "tick", SLATE, "rm")
+        d.rectangle(SBOX((x0, yc - rh * .3, x_of(c["cpuPctAvg"]), yc + rh * .3)), fill=TEAL if c["cpuPctAvg"] <= 100 else NAVY)
+        _txt(d, (x_of(c["cpuPctAvg"]) + 10, yc), _fmt(c["cpuPctAvg"]) + "%", "val", SLATE, "lm")
+    draw_dashed_line(d, (x_of(100), PT), (x_of(100), PB), color=ORANGE, width=3, dash=14, gap=9)
+    _txt(d, (x_of(100) + 8, PT - 14), "1 core (100%)", "val", ORANGE, "lm")
+    _save(img, "chart-e1-cpu", sample)
+
+
+def chart_match_time(r, sample):
+    e2 = r["E2"]; tgt = e2["target"]["assignedP95Ms"] / 1000
+    pairs = [("firstOfferMs", "Time to first offer"), ("assignedMs", "Time to ASSIGNED")]
+    vals = [[(e2[k][p] or 0) / 1000 for k, _ in pairs] for p in ("p50", "p95")]
+    ymax, _ = _nice_max(max(max(map(max, vals)), tgt) * 1.15)
+    img, d, y_of = _frame("E2: lunch-rush matching time", f"{e2['orders']} rides in {e2['durationS']} s on a 3,000-driver fleet",
+                          "Time since order placed (s)", None, ymax)
+    _legend(d, [("p50", SERIES[0]), ("p95", SERIES[1])])
+    gw = _xcat(d, [n for _, n in pairs], 2)
+    _grouped(d, y_of, pairs, vals, gw, lambda v: f"{v:,.1f} s")
+    _target_h(d, y_of(tgt), f"Target p95 {tgt:,.0f} s to ASSIGNED")
+    _save(img, "chart-e2-match-time", sample)
+
+
+def chart_surge(r, sample):
+    e2 = r["E2"]; main, con = e2["surgeTimeline"], e2["constrained"]["surgeTimeline"]
+    ymax, _ = _nice_max(max(p["multiplier"] for p in main + con) * 1.15)
+    xmax = max(p["t"] for p in main + con) + 5
+    img, d, y_of = _frame("E2: surge multiplier, normal rush vs. short supply",
+                          f"Same city; second run takes {e2['constrained']['offlineFraction']:.0%} of drivers offline first",
+                          "Surge multiplier (x)", "Time since start of lane (s)", ymax, yfmt=lambda v: f"{v:.1f}")
+    x_of = lambda t: PL + (PR - PL) * t / xmax
+    _legend(d, [("Normal rush", TEAL), ("Short supply", NAVY)])
+    for v in range(0, int(xmax) + 1, 60 if xmax > 150 else 30):
+        _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
+    for ser, col in ((main, TEAL), (con, NAVY)):
+        d.line([SP((x_of(p["t"]), y_of(p["multiplier"]))) for p in ser], fill=col, width=S(4), joint="curve")
+    _target_h(d, y_of(1.0), "Base price 1.0x", below=True)
+    _save(img, "chart-e2-surge", sample)
+
+
+def chart_failover(r, sample):
+    e3 = r["E3"]; ev = e3["timeline"]; tgt = e3["target"]["reclaimMs"] / 1000
+    kill = e3["killAtMs"] / 1000
+    xmax = max(max(e["t"] for e in ev) / 1000, kill + tgt) * 1.06
+    img, d, _ = _frame("E3: dispatcher failover timeline",
+                       f"{e3['orders']} concurrent rides; dispatch-1 is stopped, dispatch-2 must take its orders over",
+                       None, "Time since start of run (s)", 1, horizontal=True)
+    x_of = lambda t: PL + 30 + (PR - PL - 60) * t / xmax
+    ay = 470
+    d.line([SP((PL, ay)), SP((PR, ay))], fill=MUTED, width=S(3))
+    step = 5 if xmax <= 40 else 10
+    for v in range(0, int(xmax) + 1, step):
+        d.line([SP((x_of(v), ay)), SP((x_of(v), ay + 10))], fill=MUTED, width=S(2))
+        _txt(d, (x_of(v), ay + 16), str(v), "tick", MUTED, "ma")
+    colors = {"orders": NAVY, "kill": "#B91C1C", "reclaimed": TEAL, "settled": "#047857"}
+    rows = [(-120, -1), (120, 1), (-240, -1), (240, 1), (-120, -1)]
+    for i, e in enumerate(ev):
+        x = x_of(e["t"] / 1000)
+        key = next((k for k in colors if k in e["event"]), "orders")
+        off, sgn = rows[i % len(rows)] if i < 5 else (-120 if i % 2 else 120, 1)
+        d.line([SP((x, ay)), SP((x, ay + off))], fill=colors[key], width=S(2.5))
+        d.ellipse(SBOX((x - 9, ay - 9, x + 9, ay + 9)), fill=colors[key], outline="#FFFFFF", width=S(2))
+        lab = e["event"].replace("-", " ")
+        _txt(d, (x, ay + off + (-8 if off < 0 else 8)), lab, "val", colors[key], "ms" if off < 0 else "ma")
+        _txt(d, (x, ay + off + (-34 if off < 0 else 34)), f"{e['t'] / 1000:.1f} s", "tick", MUTED, "ms" if off < 0 else "ma")
+    # reclaim window: kill -> deadline (dashed target) and the measured reclaim bar
+    dx = x_of(kill + tgt)
+    draw_dashed_line(d, (dx, PT + 30), (dx, PB - 20), color=ORANGE, width=3, dash=14, gap=9)
+    _txt(d, (dx - 10, PT + 38), f"Target: reclaim within {tgt:,.0f} s of the kill", "val", ORANGE, "rm")
+    if e3.get("reclaimMs") is not None:
+        x1, x2 = x_of(kill), x_of(kill + e3["reclaimMs"] / 1000)
+        d.rectangle(SBOX((x1, ay - 52, x2, ay - 30)), fill=TEAL)
+        _txt(d, ((x1 + x2) / 2, ay - 63), f"reclaim {e3['reclaimMs'] / 1000:.2f} s", "val", TEAL, "ms")
+    _save(img, "chart-e3-failover", sample)
+
+
+def render_charts(results_path: Path) -> None:
+    r = json.loads(results_path.read_text(encoding="utf-8"))
+    sample = bool(r.get("sample"))
+    for fn in (chart_throughput, chart_map_latency, chart_cpu, chart_match_time, chart_surge, chart_failover):
+        fn(r, sample)
+    print(f"Rendered {len(CHART_NAMES)} charts to {DIAGRAMS_DIR}" + (" (SAMPLE DATA watermark)" if sample else ""))
+
 
 
 def render_all_diagrams() -> None:
@@ -1217,13 +1251,13 @@ def render_all_diagrams() -> None:
     print(f"Rendered 8 PNG diagrams to {DIAGRAMS_DIR}")
 
 
-def check() -> int:
-    bad = [n for n in EXPECTED
+def check(charts: bool = False) -> int:
+    bad = [n for n in EXPECTED + (CHART_NAMES if charts else [])
            if not (DIAGRAMS_DIR / f"{n}.png").exists() or (DIAGRAMS_DIR / f"{n}.png").stat().st_size < 20 * 1024]
     for n in bad:
         print(f"MISSING or < 20 KB: {n}.png")
     if not bad:
-        print("OK: 8 diagrams present")
+        print(f"OK: {len(EXPECTED) + (len(CHART_NAMES) if charts else 0)} figures present")
     return 1 if bad else 0
 
 
@@ -1231,7 +1265,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Render FoodieGo architecture diagrams.")
     parser.add_argument("--diagrams", action="store_true", help="Render the 8 architecture PNGs (no results JSON needed).")
     parser.add_argument("--check", action="store_true", help="Exit 1 if a diagram is missing or smaller than 20 KB.")
-    parser.add_argument("--charts", action="store_true", help="Render charts from the results JSON (Task 8).")
+    parser.add_argument("--charts", metavar="RESULTS_JSON", help="Render the 6 result charts from a results JSON.")
+    parser.add_argument("--charts-too", action="store_true", help="With --check: also require the 6 chart PNGs.")
     args = parser.parse_args()
     if not (args.diagrams or args.check or args.charts):
         parser.print_help()
@@ -1239,10 +1274,9 @@ def main() -> None:
     if args.diagrams:
         render_all_diagrams()
     if args.charts:
-        render_charts()
-        print(f"Rendered charts to {VERIFICATION_DIR}")
+        render_charts(Path(args.charts))
     if args.check:
-        raise SystemExit(check())
+        raise SystemExit(check(args.charts_too))
 
 
 if __name__ == "__main__":

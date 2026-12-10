@@ -5,9 +5,11 @@ Build the FoodieGo SE 403 Software Architecture Document (.docx) from Markdown.
   python docs/se403/build/build_report.py [--src DIR] [--results JSON] [--out DOCX] [--allow-missing]
 
 Walks the fixed manifest in MANIFEST (see .superpowers/sdd/.../report-md-contract.md),
-renders the supported Markdown subset, numbers figures automatically, and prints the
+renders the supported Markdown subset, numbers figures and tables with live SEQ fields, and prints the
 E1-E5 evidence table where a line `<!-- evidence-table -->` appears.
-Pages: A4 portrait, A4 landscape for tables with 6+ columns.
+Format: Times New Roman 13 pt, DTU cover, Table of Contents / List of Figures / List of Tables fields.
+Pages: A4 portrait, A4 landscape for tables with 6+ columns (margins as in the supplementary report).
+Fields are filled by `office.ps1 -UpdateToc <docx>`.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from docx.shared import Inches, Pt, RGBColor
+from docx.shared import Emu, Inches, Pt, RGBColor, Twips
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -52,24 +54,28 @@ MUTED_RGB = RGBColor(0x64, 0x74, 0x8B)
 WHITE_RGB = RGBColor(0xFF, 0xFF, 0xFF)
 CODE_RGB = RGBColor(0x0F, 0x17, 0x2A)
 
-# Digital page geometry constants (inches)
-PORTRAIT_W = 8.27
-PORTRAIT_H = 11.69
-PORTRAIT_LR = 0.50
-PORTRAIT_TB = 0.60
-PORTRAIT_CONTENT_W = round(PORTRAIT_W - 2 * PORTRAIT_LR, 2)  # 7.27"
+# Page geometry (twips), as in FoodieGo_to_GoFood_SE403_Supplementary_Report.docx: A4, binding margin on the left
+PAGE_SHORT_TW, PAGE_LONG_TW = 11906, 16838
+MARGIN_TW, MARGIN_LEFT_TW = 1134, 1984
+HEADER_DIST_TW, FOOTER_DIST_TW = 567, 454
+PORTRAIT_CONTENT_W = round((PAGE_SHORT_TW - MARGIN_LEFT_TW - MARGIN_TW) / 1440, 2)  # 6.10"
+LANDSCAPE_CONTENT_W = round((PAGE_LONG_TW - MARGIN_LEFT_TW - MARGIN_TW) / 1440, 2)  # 9.53"
 
-LANDSCAPE_W = 11.69
-LANDSCAPE_H = 8.27
-LANDSCAPE_LR = 0.45
-LANDSCAPE_TB = 0.55
-LANDSCAPE_CONTENT_W = round(LANDSCAPE_W - 2 * LANDSCAPE_LR, 2)  # 10.79"
-
-WIDE_W = 14.00
-WIDE_H = 8.50
-WIDE_LR = 0.45
-WIDE_TB = 0.55
-WIDE_CONTENT_W = round(WIDE_W - 2 * WIDE_LR, 2)  # 13.10"
+# Type sizes (pt)
+FONT = "Times New Roman"
+MONO = "Consolas"  # inline and block code only
+BODY_PT = 13.0
+TABLE_PT = 13.0
+TABLE_DENSE_PT = 11.0  # tables with 7+ columns
+CAPTION_PT = 12.0
+HEADER_PT = 11.0
+CODE_BLOCK_PT = 8.0  # long repository-tree lines must fit the 6.1" text width
+HEADING_STYLE = {  # level: (pt, bold, italic)
+    1: (14.0, True, False),
+    2: (13.0, True, False),
+    3: (13.0, True, True),
+    4: (13.0, False, True),
+}
 
 # Body rows up to which a table is kept on one page: landscape pages hold a table with room to spare, portrait pages less.
 SHORT_TABLE_ROWS_LANDSCAPE = 9
@@ -78,8 +84,8 @@ SHORT_TABLE_ROWS_PORTRAIT = 5
 
 def set_run_font(
     run,
-    font_name: str = "Segoe UI",
-    size_pt: float = 10.0,
+    font_name: str = FONT,
+    size_pt: float = BODY_PT,
     color: RGBColor = SLATE_RGB,
     bold: bool = False,
     italic: bool = False,
@@ -101,17 +107,38 @@ def set_run_font(
     r_fonts.set(qn("w:eastAsia"), font_name)
 
 
-def set_style_font(style, font_name: str = "Segoe UI") -> None:
+def _bind_fonts(r_fonts, font_name: str) -> None:
+    for attr in list(r_fonts.attrib):  # theme attributes would override the explicit names
+        if "theme" in attr.lower():
+            del r_fonts.attrib[attr]
+    for slot in ("ascii", "hAnsi", "cs", "eastAsia"):
+        r_fonts.set(qn(f"w:{slot}"), font_name)
+
+
+def set_style_font(style, font_name: str = FONT) -> None:
     style.font.name = font_name
     r_pr = style.element.get_or_add_rPr()
     r_fonts = r_pr.find(qn("w:rFonts"))
     if r_fonts is None:
         r_fonts = OxmlElement("w:rFonts")
         r_pr.insert(0, r_fonts)
-    r_fonts.set(qn("w:ascii"), font_name)
-    r_fonts.set(qn("w:hAnsi"), font_name)
-    r_fonts.set(qn("w:cs"), font_name)
-    r_fonts.set(qn("w:eastAsia"), font_name)
+    _bind_fonts(r_fonts, font_name)
+
+
+def force_times_new_roman(doc: docx.Document) -> None:
+    """Every style and the document defaults use Times New Roman 13 pt, with no theme font left to override it."""
+    styles = doc.styles.element
+    r_pr_default = styles.find(qn("w:docDefaults")).find(qn("w:rPrDefault")).find(qn("w:rPr"))
+    if r_pr_default.find(qn("w:rFonts")) is None:
+        r_pr_default.insert(0, OxmlElement("w:rFonts"))
+    for r_fonts in styles.iter(qn("w:rFonts")):
+        _bind_fonts(r_fonts, FONT)
+    for tag in ("w:sz", "w:szCs"):
+        el = r_pr_default.find(qn(tag))
+        if el is None:
+            el = OxmlElement(tag)
+            r_pr_default.append(el)
+        el.set(qn("w:val"), str(int(BODY_PT * 2)))
 
 
 def set_cell_shading(cell, hex_color: str) -> None:
@@ -242,34 +269,35 @@ def add_paragraph_bottom_border(paragraph, color: str = NAVY_HEX, sz: int = 8) -
     p_pr.append(p_bdr)
 
 
-def add_field_run(paragraph, field_name: str, font_size: float = 8.5, color: RGBColor = MUTED_RGB) -> None:
-    run_begin = paragraph.add_run()
-    set_run_font(run_begin, "Segoe UI", font_size, color)
-    fld_begin = OxmlElement("w:fldChar")
-    fld_begin.set(qn("w:fldCharType"), "begin")
-    run_begin._r.append(fld_begin)
+def add_field_run(
+    paragraph,
+    instr: str,
+    font_size: float = HEADER_PT,
+    color: RGBColor = MUTED_RGB,
+    result: str = "1",
+    bold: bool = False,
+    italic: bool = False,
+) -> None:
+    """Complex field (begin, instruction, separate, cached result, end); Word refreshes the result on update."""
 
-    run_instr = paragraph.add_run()
-    set_run_font(run_instr, "Segoe UI", font_size, color)
-    instr = OxmlElement("w:instrText")
-    instr.set(qn("xml:space"), "preserve")
-    instr.text = f" {field_name} "
-    run_instr._r.append(instr)
+    def part(text: str | None = None, kind: str | None = None, instr_text: str | None = None) -> None:
+        run = paragraph.add_run(text)
+        set_run_font(run, FONT, font_size, color, bold, italic)
+        if kind:
+            el = OxmlElement("w:fldChar")
+            el.set(qn("w:fldCharType"), kind)
+            run._r.append(el)
+        if instr_text is not None:
+            el = OxmlElement("w:instrText")
+            el.set(qn("xml:space"), "preserve")
+            el.text = instr_text
+            run._r.append(el)
 
-    run_sep = paragraph.add_run()
-    set_run_font(run_sep, "Segoe UI", font_size, color)
-    fld_sep = OxmlElement("w:fldChar")
-    fld_sep.set(qn("w:fldCharType"), "separate")
-    run_sep._r.append(fld_sep)
-
-    run_val = paragraph.add_run("1")
-    set_run_font(run_val, "Segoe UI", font_size, color)
-
-    run_end = paragraph.add_run()
-    set_run_font(run_end, "Segoe UI", font_size, color)
-    fld_end = OxmlElement("w:fldChar")
-    fld_end.set(qn("w:fldCharType"), "end")
-    run_end._r.append(fld_end)
+    part(kind="begin")
+    part(instr_text=f" {instr} ")
+    part(kind="separate")
+    part(result)
+    part(kind="end")
 
 
 def get_current_content_width(doc: docx.Document) -> float:
@@ -277,17 +305,22 @@ def get_current_content_width(doc: docx.Document) -> float:
     return round((sec.page_width - sec.left_margin - sec.right_margin) / 914400.0, 2)
 
 
-def switch_page_mode(doc: docx.Document, mode: str) -> float:
-    """Switch section orientation/width cleanly ('portrait', 'landscape', 'wide') with linked headers/footers."""
-    cur_sec = doc.sections[-1]
-    cur_w = round(cur_sec.page_width / 914400.0, 2)
-    target = {
-        "portrait": (PORTRAIT_W, PORTRAIT_H, PORTRAIT_LR, PORTRAIT_TB, WD_ORIENT.PORTRAIT),
-        "landscape": (LANDSCAPE_W, LANDSCAPE_H, LANDSCAPE_LR, LANDSCAPE_TB, WD_ORIENT.LANDSCAPE),
-        "wide": (WIDE_W, WIDE_H, WIDE_LR, WIDE_TB, WD_ORIENT.LANDSCAPE),
-    }[mode]
+def set_page_geometry(sec, landscape: bool) -> None:
+    sec.orientation = WD_ORIENT.LANDSCAPE if landscape else WD_ORIENT.PORTRAIT
+    sec.page_width = Twips(PAGE_LONG_TW if landscape else PAGE_SHORT_TW)
+    sec.page_height = Twips(PAGE_SHORT_TW if landscape else PAGE_LONG_TW)
+    sec.top_margin = sec.bottom_margin = sec.right_margin = Twips(MARGIN_TW)
+    sec.left_margin = Twips(MARGIN_LEFT_TW)  # binding margin stays on the left in both orientations
+    sec.header_distance = Twips(HEADER_DIST_TW)
+    sec.footer_distance = Twips(FOOTER_DIST_TW)
+    sec.gutter = Twips(0)
 
-    if abs(cur_w - target[0]) < 0.05:
+
+def switch_page_mode(doc: docx.Document, mode: str) -> float:
+    """Switch section orientation cleanly ('portrait' or 'landscape') with linked headers/footers."""
+    cur_sec = doc.sections[-1]
+    landscape = mode == "landscape"
+    if (cur_sec.orientation == WD_ORIENT.LANDSCAPE) == landscape:
         return get_current_content_width(doc)
 
     # A trailing page-break paragraph plus a next-page section break would leave a blank page.
@@ -297,13 +330,7 @@ def switch_page_mode(doc: docx.Document, mode: str) -> float:
         body.remove(last)
 
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
-    sec.orientation = target[4]
-    sec.page_width = Inches(target[0])
-    sec.page_height = Inches(target[1])
-    sec.left_margin = Inches(target[2])
-    sec.right_margin = Inches(target[2])
-    sec.top_margin = Inches(target[3])
-    sec.bottom_margin = Inches(target[3])
+    set_page_geometry(sec, landscape)
     sec.different_first_page_header_footer = False
     sec.header.is_linked_to_previous = True
     sec.footer.is_linked_to_previous = True
@@ -334,11 +361,11 @@ INLINE_TOKEN_RE = re.compile(
 def add_formatted_runs(
     paragraph,
     text: str,
-    base_size: float = 9.8,
+    base_size: float = BODY_PT,
     base_color: RGBColor = SLATE_RGB,
     base_bold: bool = False,
     base_italic: bool = False,
-    base_font: str = "Segoe UI",
+    base_font: str = FONT,
     code_color: RGBColor | None = None,
 ) -> None:
     """Render inline **bold**, *italic*, `code` and links (as `text (url)`) with explicit rFonts.
@@ -359,10 +386,10 @@ def add_formatted_runs(
         tok = m.group(0)
         if tok.startswith("`"):
             inner = tok[1:-1]
-            if any(sym in inner for sym in ("×", "≈", "≤", "≥")):
-                set_run_font(paragraph.add_run(inner), "Cambria Math", max(base_size, 9.5), code_color or NAVY_RGB, base_bold, False)
+            if any(sym in inner for sym in ("×", "≈", "≤", "≥")):  # math spans stay proportional, Times has these glyphs
+                set_run_font(paragraph.add_run(inner), base_font, base_size, code_color or NAVY_RGB, base_bold, False)
             else:
-                set_run_font(paragraph.add_run(inner), "Consolas", max(base_size - 0.6, 7.8), code_color or CODE_RGB, base_bold, False)
+                set_run_font(paragraph.add_run(inner), MONO, base_size - 1.0, code_color or CODE_RGB, base_bold, False)
         elif tok.startswith("**"):
             add_formatted_runs(paragraph, tok[2:-2], base_bold=True, base_italic=base_italic, **kw)
         else:
@@ -371,72 +398,127 @@ def add_formatted_runs(
     plain(text[pos:])
 
 
+TOC_STYLES = (  # (style id, Word name, left indent twips, bold, space before pt, space after pt)
+    ("TOC1", "toc 1", 0, True, 6, 2),
+    ("TOC2", "toc 2", 284, False, 0, 1),
+    ("TOC3", "toc 3", 567, False, 0, 1),
+    ("TableofFigures", "table of figures", 0, False, 0, 3),
+)
+
+
+def add_toc_styles(doc: docx.Document) -> None:
+    """The default template has no TOC levels or Table of Figures style: define them (Word keeps them on update)."""
+    text_w = PAGE_SHORT_TW - MARGIN_LEFT_TW - MARGIN_TW
+    for sid, name, left, bold, before, after in TOC_STYLES:
+        doc.styles.element.append(
+            parse_xml(
+                f'<w:style {nsdecls("w")} w:type="paragraph" w:styleId="{sid}"><w:name w:val="{name}"/>'
+                f'<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:unhideWhenUsed/>'
+                f'<w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="{text_w}"/></w:tabs>'
+                f'<w:spacing w:before="{before * 20}" w:after="{after * 20}" w:line="240" w:lineRule="auto"/>'
+                f'<w:ind w:left="{left}" w:right="567"/></w:pPr>'
+                f'<w:rPr>{"<w:b/><w:bCs/>" if bold else ""}</w:rPr></w:style>'
+            )
+        )
+
+
 def configure_styles(doc: docx.Document) -> None:
     section = doc.sections[0]
-    section.orientation = WD_ORIENT.PORTRAIT
-    section.page_width = Inches(PORTRAIT_W)
-    section.page_height = Inches(PORTRAIT_H)
-    section.top_margin = Inches(PORTRAIT_TB)
-    section.bottom_margin = Inches(PORTRAIT_TB)
-    section.left_margin = Inches(PORTRAIT_LR)
-    section.right_margin = Inches(PORTRAIT_LR)
+    set_page_geometry(section, landscape=False)
     section.different_first_page_header_footer = True
 
+    force_times_new_roman(doc)
     normal = doc.styles["Normal"]
-    set_style_font(normal, "Segoe UI")
-    normal.font.size = Pt(9.8)
+    set_style_font(normal, FONT)
+    normal.font.size = Pt(BODY_PT)
     normal.font.color.rgb = SLATE_RGB
     normal.paragraph_format.space_before = Pt(0)
-    normal.paragraph_format.space_after = Pt(4)
-    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.line_spacing = 1.3
 
-    for lvl, size, before, after, color in (
-        ("Heading 1", 15.5, 12, 6, NAVY_RGB),
-        ("Heading 2", 12.5, 10, 4, NAVY_RGB),
-        ("Heading 3", 10.8, 8, 3, TEAL_RGB),
-        ("Heading 4", 9.8, 6, 2, NAVY_RGB),
+    for lvl, before, after, color in (
+        (1, 6, 6, NAVY_RGB),
+        (2, 12, 6, NAVY_RGB),
+        (3, 9, 6, TEAL_RGB),
+        (4, 6, 4, NAVY_RGB),
     ):
-        st = doc.styles[lvl]
-        set_style_font(st, "Segoe UI")
+        size, bold, italic = HEADING_STYLE[lvl]
+        st = doc.styles[f"Heading {lvl}"]
+        set_style_font(st, FONT)
         st.font.size = Pt(size)
-        st.font.bold = True
+        st.font.bold = bold
+        st.font.italic = italic
         st.font.color.rgb = color
         st.paragraph_format.space_before = Pt(before)
         st.paragraph_format.space_after = Pt(after)
+        st.paragraph_format.line_spacing = 1.3
         st.paragraph_format.keep_with_next = True
+
+    # Unnumbered front-matter heading: looks like Heading 1, outline level 9 keeps it out of the TOC.
+    toc_h = doc.styles["TOC Heading"]
+    set_style_font(toc_h, FONT)
+    toc_h.font.size = Pt(HEADING_STYLE[1][0])
+    toc_h.font.bold = True
+    toc_h.font.italic = False
+    toc_h.font.color.rgb = NAVY_RGB
+    toc_h.paragraph_format.space_before = Pt(6)
+    toc_h.paragraph_format.space_after = Pt(6)
+    toc_h.paragraph_format.line_spacing = 1.3
+
+    cap = doc.styles["Caption"]
+    set_style_font(cap, FONT)
+    cap.font.size = Pt(CAPTION_PT)
+    cap.font.bold = False
+    cap.font.italic = True
+    cap.font.color.rgb = SLATE_RGB
+    cap.paragraph_format.space_before = Pt(0)
+    cap.paragraph_format.space_after = Pt(8)
+    cap.paragraph_format.line_spacing = 1.15
+
+    add_toc_styles(doc)
 
     hdr = section.header
     hp = hdr.paragraphs[0]
     hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     hrun = hp.add_run("CMU-SE 403 | FoodieGo Software Architecture Document")
-    set_run_font(hrun, "Segoe UI", 8.5, MUTED_RGB)
+    set_run_font(hrun, FONT, HEADER_PT, MUTED_RGB)
     add_paragraph_bottom_border(hp, color=BORDER_HEX, sz=4)
 
     ftr = section.footer
     fp = ftr.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.LEFT
     fr1 = fp.add_run("FoodieGo (Nguyễn Tấn Đức · Nguyễn Thế Huy · Nguyễn Văn Chinh)  |  Page ")
-    set_run_font(fr1, "Segoe UI", 8.5, MUTED_RGB)
-    add_field_run(fp, "PAGE", 8.5, MUTED_RGB)
+    set_run_font(fr1, FONT, HEADER_PT, MUTED_RGB)
+    add_field_run(fp, "PAGE", HEADER_PT, MUTED_RGB)
     fr2 = fp.add_run(" of ")
-    set_run_font(fr2, "Segoe UI", 8.5, MUTED_RGB)
-    add_field_run(fp, "NUMPAGES", 8.5, MUTED_RGB)
+    set_run_font(fr2, FONT, HEADER_PT, MUTED_RGB)
+    add_field_run(fp, "NUMPAGES", HEADER_PT, MUTED_RGB)
 
 
 def add_heading(doc: docx.Document, text: str, level: int = 1) -> docx.text.paragraph.Paragraph:
     clean_t = text
     p = doc.add_paragraph(style=f"Heading {level}")
+    size, bold, italic = HEADING_STYLE[level]
     add_formatted_runs(
         p,
         clean_t,
-        base_size={1: 15.5, 2: 12.5, 3: 10.8, 4: 9.8}[level],
+        base_size=size,
         base_color=TEAL_RGB if level == 3 else NAVY_RGB,
-        base_bold=True,
+        base_bold=bold,
+        base_italic=italic,
     )
     if level == 1:
         p.paragraph_format.page_break_before = True
         add_paragraph_bottom_border(p, color=NAVY_HEX, sz=8)
     return p
+
+
+def add_spacer(doc: docx.Document) -> None:
+    """Small gap after a table (Word needs a paragraph there anyway)."""
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(4)
+    sp.paragraph_format.line_spacing = Pt(6)
 
 
 def add_callout_box(doc: docx.Document, lines: list[str], title: str | None = None) -> None:
@@ -463,7 +545,7 @@ def add_callout_box(doc: docx.Document, lines: list[str], title: str | None = No
         p = cell.paragraphs[0]
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(3)
-        add_formatted_runs(p, f"**{title}**", base_size=9.5, base_color=NAVY_RGB)
+        add_formatted_runs(p, f"**{title}**", base_size=BODY_PT, base_color=NAVY_RGB)
         first = False
 
     for raw in lines:
@@ -474,18 +556,17 @@ def add_callout_box(doc: docx.Document, lines: list[str], title: str | None = No
         first = False
         p.paragraph_format.space_before = Pt(1)
         p.paragraph_format.space_after = Pt(2)
-        p.paragraph_format.line_spacing = 1.12
+        p.paragraph_format.line_spacing = 1.15
         if stripped.startswith("- ") or stripped.startswith("* "):
-            p.paragraph_format.left_indent = Inches(0.18)
-            r_bul = p.add_run("• ")
-            set_run_font(r_bul, "Segoe UI", 9.4, TEAL_RGB, bold=True)
-            add_formatted_runs(p, stripped[2:].strip(), base_size=9.4, base_color=SLATE_RGB)
+            p.paragraph_format.left_indent = Inches(0.25)
+            p.paragraph_format.first_line_indent = Inches(-0.25)
+            r_bul = p.add_run("•\t")
+            set_run_font(r_bul, FONT, BODY_PT, TEAL_RGB, bold=True)
+            add_formatted_runs(p, stripped[2:].strip(), base_size=BODY_PT, base_color=SLATE_RGB)
         else:
-            add_formatted_runs(p, stripped, base_size=9.4, base_color=SLATE_RGB)
+            add_formatted_runs(p, stripped, base_size=BODY_PT, base_color=SLATE_RGB)
 
-    sp = doc.add_paragraph()
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(4)
+    add_spacer(doc)
 
 
 def add_code_block(doc: docx.Document, code_lines: list[str]) -> None:
@@ -511,103 +592,78 @@ def add_code_block(doc: docx.Document, code_lines: list[str]) -> None:
     p.paragraph_format.space_after = Pt(0)
     p.paragraph_format.line_spacing = 1.08
     run = p.add_run("\n".join(code_lines))
-    set_run_font(run, "Consolas", 8.2, CODE_RGB)
+    set_run_font(run, MONO, CODE_BLOCK_PT, CODE_RGB)
 
-    sp = doc.add_paragraph()
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(4)
+    add_spacer(doc)
 
 
-def compute_smart_col_widths(headers: list[str], rows: list[list[str]], total_w: float) -> list[float]:
-    """Compute balanced proportional column widths with compact caps for metadata/ID columns."""
+def compute_smart_col_widths(headers: list[str], rows: list[list[str]], total_w: float, pt: float = TABLE_PT) -> list[float]:
+    """Column widths from content. Each column keeps room for its longest word (no mid-word breaks, except very long
+    identifiers); the rest starts proportional to average text length, then a small hill-climb moves width between
+    columns while that lowers the estimated number of text lines in the table."""
     ncols = len(headers)
-    h_lower = [h.strip().lower() for h in headers]
+    em = pt / 72.0  # inches per em
+    pad = 0.22  # cell margins (0.12) plus slack for wide letters such as m and w
+    cap = 1.0 if pt <= TABLE_DENSE_PT else 0.3 * total_w  # a longer word may break instead of starving the other columns
 
-    # Explicit tuned layouts for known dense SE 403 tables
-    if ncols == 9 and "stimulus" in h_lower and "response measure" in h_lower:
-        # QA Scenarios 9-col table on 13.10" wide digital landscape
-        weights = [0.62, 1.10, 1.05, 1.75, 1.25, 1.20, 2.35, 1.90, 1.75]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
+    def word_em(tok: str) -> float:  # Times New Roman: capitals are wide, lower case narrow; code is monospace
+        if "`" in tok:
+            return 0.55 * len(tok.replace("`", ""))
+        return sum(0.64 if ch.isupper() else 0.5 if ch.isdigit() else 0.44 for ch in tok)
 
-    if ncols == 8 and "team member" in h_lower[0]:
-        # Team Role & M0-M5 Matrix on 13.10" wide digital landscape
-        weights = [1.25, 1.45, 1.45, 1.75, 1.95, 1.65, 1.90, 1.70]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
+    def paragraphs(cell: str) -> list[list[float]]:
+        return [[word_em(t) for t in part.replace("**", "").split()] for part in re.split(r"<br\s*/?>", cell)]
 
-    if ncols == 6 and h_lower[0] == "date" and "member" in h_lower[1]:
-        # AI Usage Log on 10.79" landscape
-        weights = [0.82, 1.15, 0.72, 2.15, 2.15, 3.80]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
+    grid = [[paragraphs(h) for h in headers]] + [[paragraphs(r[c] if c < len(r) else "") for c in range(ncols)] for r in rows]
 
-    if ncols == 6 and "current state" in h_lower[0]:
-        # Order/Ride State Machine on 10.79" landscape
-        weights = [1.35, 1.70, 1.35, 1.55, 1.85, 2.99]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
+    def cell_lines(paras: list[list[float]], avail: float) -> int:
+        total = 0
+        for words in paras:
+            used, k = 0.0, 1
+            for w in words:
+                if used and used + 0.25 + w > avail:
+                    k, used = k + 1, 0.0
+                if w > avail:
+                    k, w = k + int(w // avail), w % avail
+                used += w + (0.25 if used else 0.0)
+            total += k
+        return total
 
-    if ncols == 6 and h_lower[0] == "id" and "severity" in h_lower[2]:
-        # ATAM Risk Register on 10.79" landscape
-        weights = [0.65, 0.90, 0.85, 3.45, 1.35, 3.59]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
+    def table_lines(widths: list[float]) -> int:
+        avail = [max((w - pad) / em, 1.0) for w in widths]
+        return sum(max(cell_lines(row[c], avail[c]) for c in range(ncols)) for row in grid)
 
-    if ncols == 6 and h_lower[0] == "member" and "primary roles" in h_lower[1]:
-        # Member Contribution Matrix on 10.79" landscape
-        weights = [1.25, 1.55, 2.75, 2.45, 1.25, 1.54]
-        s = sum(weights)
-        return [round(total_w * (w / s), 3) for w in weights]
-
-    # General smart content-driven sizing
-    scores = []
-    min_caps = []
-    max_caps = []
+    mins, avgs = [], []
     for c in range(ncols):
-        hl = h_lower[c]
-        vals = [len(re.sub(r"[`*]", "", headers[c]))] + [
-            len(re.sub(r"[`*]", "", r[c])) if c < len(r) else 0 for r in rows
-        ]
-        vals_sorted = sorted(vals)
-        p75 = vals_sorted[int(0.75 * (len(vals_sorted) - 1))]
-        max_len = max(vals)
+        longest = 0.0
+        for k in range(len(rows) + 1):
+            cell = headers[c] if k == 0 else (rows[k - 1][c] if c < len(rows[k - 1]) else "")
+            for tok in cell.replace("**", "").split():
+                longest = max(longest, min(word_em(tok), 7.0 if "`" in tok else 11.0) * (1.08 if k == 0 else 1.0))  # bold header; long identifiers may break
+        mins.append(min(longest * em + pad, cap) if longest else 0.5)
+        lens = [sum(len(t) for t in re.sub(r"[`*]", "", r[c] if c < len(r) else "").split()) for r in rows] or [1]
+        avgs.append(max(sum(lens) / len(lens), 6.0))
+    while sum(mins) > total_w * 0.97:  # too many wide words: the widest ones give way first and break mid-word
+        k = mins.index(max(mins))
+        mins[k] -= 0.05
+    spare = total_w - sum(mins)
+    widths = [mins[c] + spare * avgs[c] / sum(avgs) for c in range(ncols)]
 
-        if hl in ("#", "no", "no."):
-            scores.append(4)
-            min_caps.append(0.42)
-            max_caps.append(0.55)
-        elif hl in ("id", "status", "verdict", "result", "severity", "slides", "date", "tool", "type"):
-            scores.append(max(min(max_len, 14), 7))
-            min_caps.append(0.68)
-            max_caps.append(1.15)
-        elif hl in ("duration", "scenarios", "category", "member", "speaker", "segment"):
-            scores.append(max(min(p75, 22), 10))
-            min_caps.append(0.95)
-            max_caps.append(1.65)
-        else:
-            scores.append(max(min(p75 * 0.85 + max_len * 0.15, 120), 16))
-            min_caps.append(1.10)
-            max_caps.append(total_w * 0.55)
-
-    s = sum(scores)
-    widths = [total_w * (x / s) for x in scores]
-    # Clamp to min/max caps and re-normalize remaining slack
-    for _ in range(4):
-        widths = [max(min_caps[i], min(max_caps[i], widths[i])) for i in range(ncols)]
-        diff = total_w - sum(widths)
-        if abs(diff) < 0.01:
-            break
-        adjustable = [
-            i for i in range(ncols)
-            if (diff > 0 and widths[i] < max_caps[i]) or (diff < 0 and widths[i] > min_caps[i])
-        ]
-        if not adjustable:
-            break
-        adj_sum = sum(scores[i] for i in adjustable)
-        for i in adjustable:
-            widths[i] += diff * (scores[i] / adj_sum)
-
+    best = table_lines(widths)
+    for step in (0.25, 0.1, 0.05):
+        improved = True
+        while improved:
+            improved = False
+            for i in range(ncols):
+                for j in range(ncols):
+                    if i == j or widths[i] - step < mins[i]:
+                        continue
+                    trial = widths[:]
+                    trial[i] -= step
+                    trial[j] += step
+                    n = table_lines(trial)
+                    if n < best:
+                        best, widths, improved = n, trial, True
     widths = [round(w, 3) for w in widths]
     widths[-1] = round(total_w - sum(widths[:-1]), 3)
     return widths
@@ -624,15 +680,10 @@ def add_styled_table(
     total_w = get_current_content_width(doc)
 
     if font_size is None:
-        if ncols >= 7:
-            font_size = 8.3
-        elif ncols >= 5:
-            font_size = 8.6
-        else:
-            font_size = 9.0
+        font_size = TABLE_DENSE_PT if ncols >= 7 else TABLE_PT
 
     if col_widths_in is None:
-        col_widths_in = compute_smart_col_widths(headers, rows, total_w)
+        col_widths_in = compute_smart_col_widths(headers, rows, total_w, font_size)
     else:
         # Scale provided proportional widths cleanly to current section content width
         s = sum(col_widths_in)
@@ -663,7 +714,11 @@ def add_styled_table(
 
     for r_idx, row_vals in enumerate(rows):
         row = tbl.rows[r_idx + 1]
-        set_row_cant_split(row)
+        # a row taller than ~2 inches may split across pages, otherwise a page keeps one row and a lot of white space
+        cells = [row_vals[c] if c < len(row_vals) else "" for c in range(ncols)]
+        est_h = max(len(re.sub(r"[`*]", "", x)) * 0.42 * font_size / 72 / max(col_widths_in[i] - 0.12, 0.3) * font_size * 1.25 / 72 for i, x in enumerate(cells))
+        if est_h <= 2.0:
+            set_row_cant_split(row)
         bg = ZEBRA_HEX if (r_idx % 2 == 1) else "FFFFFF"
         for c_idx in range(ncols):
             raw_val = row_vals[c_idx] if c_idx < len(row_vals) else ""
@@ -689,21 +744,32 @@ def add_styled_table(
         if k == 0 or (short and k < last) or (k == last - 1 and last > 1):
             keep_row_with_next(row)
 
-    sp = doc.add_paragraph()
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(4)
+    add_spacer(doc)
     return tbl
+
+
+def add_caption(doc: docx.Document, label: str, number: int, text: str, above: bool) -> None:
+    """Word 'Caption' paragraph: "<label> " + SEQ <label> field + ". " + text, so numbering and the lists stay live."""
+    p = doc.add_paragraph(style="Caption")
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.keep_with_next = above  # a table caption stays on the page of its table
+    p.paragraph_format.space_before = Pt(6) if above else Pt(0)
+    p.paragraph_format.space_after = Pt(4) if above else Pt(10)
+    set_run_font(p.add_run(f"{label} "), FONT, CAPTION_PT, NAVY_RGB, bold=True, italic=True)
+    add_field_run(p, f"SEQ {label} \\* ARABIC", CAPTION_PT, NAVY_RGB, result=str(number), bold=True, italic=True)
+    set_run_font(p.add_run(". "), FONT, CAPTION_PT, NAVY_RGB, bold=True, italic=True)
+    add_formatted_runs(p, text, base_size=CAPTION_PT, base_color=SLATE_RGB, base_italic=True)
 
 
 def add_figure(doc: docx.Document, img_path: Path, fig_num: int, caption: str, target_width_in: float | None = None) -> None:
     content_w = get_current_content_width(doc)
-    max_w = target_width_in if target_width_in is not None else min(content_w - 0.15, 7.05)
+    max_w = target_width_in if target_width_in is not None else content_w - 0.1
     with Image.open(img_path) as im:
         w_px, h_px = im.size
     aspect = h_px / max(w_px, 1)
     width_in = max_w
     height_in = width_in * aspect
-    max_h = 6.2 if content_w > 9.0 else 7.8
+    max_h = 5.4 if content_w > 9.0 else 7.6
     if height_in > max_h:
         height_in = max_h
         width_in = height_in / aspect
@@ -712,17 +778,34 @@ def add_figure(doc: docx.Document, img_path: Path, fig_num: int, caption: str, t
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_img.paragraph_format.space_before = Pt(6)
     p_img.paragraph_format.space_after = Pt(3)
+    p_img.paragraph_format.line_spacing = 1.0
     p_img.paragraph_format.keep_with_next = True
     run = p_img.add_run()
     run.add_picture(str(img_path), width=Inches(width_in), height=Inches(height_in))
 
-    p_cap = doc.add_paragraph()
-    p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_cap.paragraph_format.space_before = Pt(0)
-    p_cap.paragraph_format.space_after = Pt(8)
-    r_num = p_cap.add_run(f"Figure {fig_num}. ")
-    set_run_font(r_num, "Segoe UI", 9.0, NAVY_RGB, bold=True)
-    add_formatted_runs(p_cap, caption, base_size=9.0, base_color=MUTED_RGB, base_italic=True)
+    add_caption(doc, "Figure", fig_num, caption, above=False)
+
+
+HEADING_NUMBER_RES = (
+    re.compile(r"^(Section\s+\d+|Appendix\s+[A-Z])\.\s+"),  # "Section 3. ", "Appendix A. "
+    re.compile(r"^(\d+(\.\d+)*\.?|[A-Z]\.\d+(\.\d+)*)\s+"),  # "0.1.1 ", "3.10 ", "B.2 "
+)
+
+
+def table_title(ctx: "Ctx") -> str:
+    """Caption title: the nearest preceding heading without its number; a repeated title gets '(part N)'."""
+    title = ctx.heading
+    for rx in HEADING_NUMBER_RES:
+        title = rx.sub("", title, count=1)
+    title = title.strip() or "Table"
+    ctx.table_titles[title] = ctx.table_titles.get(title, 0) + 1
+    n = ctx.table_titles[title]
+    return title if n == 1 else f"{title} (part {n})"
+
+
+def add_table_caption(doc: docx.Document, ctx: "Ctx") -> None:
+    ctx.tbl += 1
+    add_caption(doc, "Table", ctx.tbl, table_title(ctx), above=True)
 
 
 def split_md_table_row(line: str) -> list[str]:
@@ -741,8 +824,6 @@ def is_md_separator_row(line: str) -> bool:
 
 
 def table_page_mode(ncols: int) -> str:
-    if ncols >= 9:
-        return "wide"
     if ncols >= 6:
         return "landscape"
     return "portrait"
@@ -804,22 +885,24 @@ EVIDENCE = "<!-- evidence-table -->"
 
 
 class Ctx:
-    """Per-build state: figure counter, input paths, flags."""
+    """Per-build state: figure and table counters, last heading, input paths, flags."""
 
     def __init__(self, src: Path, results: Path | None, allow_missing: bool):
         self.src = src
         self.results = results
         self.allow_missing = allow_missing
         self.fig = 0
+        self.tbl = 0
+        self.heading = ""  # text of the most recent heading, used as the table caption title
+        self.table_titles: dict[str, int] = {}
 
 
 def warn(msg: str) -> None:
     print(f"warning: {msg}", file=sys.stderr)
 
 
-def add_plain_para(doc, text: str, size: float = 9.8, color: RGBColor = SLATE_RGB, italic: bool = False) -> None:
+def add_plain_para(doc, text: str, size: float = BODY_PT, color: RGBColor = SLATE_RGB, italic: bool = False) -> None:
     p = doc.add_paragraph()
-    p.paragraph_format.space_after = Pt(4.5)
     add_formatted_runs(p, text, base_size=size, base_color=color, base_italic=italic)
 
 
@@ -844,6 +927,7 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
     def flush_heads() -> None:
         for text_h, lvl_h in heads:
             add_heading(doc, text_h, level=lvl_h)
+            ctx.heading = text_h
         heads.clear()
 
     while i < n:
@@ -908,6 +992,7 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
             if mode != "portrait" and not in_auto_wide:
                 switch_page_mode(doc, mode)
                 switched = True
+            add_table_caption(doc, ctx)
             add_styled_table(doc, headers, t_rows)
             if in_auto_wide or switched:
                 j = i
@@ -954,14 +1039,14 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
                 else:
                     break
             p = doc.add_paragraph()
-            p.paragraph_format.left_indent = Inches((0.22 if bm else 0.25) + 0.22 * (indent // 2))
-            p.paragraph_format.first_line_indent = Inches(-0.14 if bm else -0.22)
+            p.paragraph_format.left_indent = Inches((0.35 if bm else 0.4) + 0.3 * (indent // 2))
+            p.paragraph_format.first_line_indent = Inches(-0.25 if bm else -0.3)  # label, tab, then text on the hanging indent
             p.paragraph_format.space_before = Pt(1)
-            p.paragraph_format.space_after = Pt(2.5)
-            label = ("•  " if indent < 2 else "◦  ") if bm else f"{nm.group(2)} "
+            p.paragraph_format.space_after = Pt(3)
+            label = ("•\t" if indent < 2 else "◦\t") if bm else f"{nm.group(2)}\t"
             r = p.add_run(label)
-            set_run_font(r, "Segoe UI", 9.6, TEAL_RGB if bm else NAVY_RGB, bold=True)
-            add_formatted_runs(p, text_item, base_size=9.6)
+            set_run_font(r, FONT, BODY_PT, TEAL_RGB if bm else NAVY_RGB, bold=True)
+            add_formatted_runs(p, text_item, base_size=BODY_PT)
             i += 1
             continue
 
@@ -993,39 +1078,56 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
 # ---------------------------------------------------------------------------
 
 def front_title(doc, text: str) -> None:
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(6)
-    add_formatted_runs(p, text, base_size=15.5, base_color=NAVY_RGB, base_bold=True)
+    """Unnumbered Heading 1 look on its own page; style 'TOC Heading' has outline level 9, so it is not in the TOC."""
+    p = doc.add_paragraph(style="TOC Heading")
+    p.paragraph_format.page_break_before = True
+    add_formatted_runs(p, text, base_size=HEADING_STYLE[1][0], base_color=NAVY_RGB, base_bold=True)
     add_paragraph_bottom_border(p)
 
 
+COVER_BLACK = RGBColor(0, 0, 0)
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "dtu-logo.png"
+LOGO_EMU = (2326680, 2030682)  # displayed size of the logo in the supplementary report cover
+
+
 def build_cover_page(doc) -> None:
-    content_w = get_current_content_width(doc)
-    banner = doc.add_table(rows=1, cols=1)
-    banner.alignment = WD_TABLE_ALIGNMENT.CENTER
-    banner.autofit = False
-    set_table_fixed_widths(banner, [content_w])
-    cell = banner.cell(0, 0)
-    set_cell_width_twips(cell, content_w)
-    set_cell_shading(cell, NAVY_HEX)
-    set_cell_margins(cell, top=180, bottom=180, left=200, right=200)
-    set_cell_borders(cell, bottom=(TEAL_HEX, 36))
+    """Cover in the layout of FoodieGo_to_GoFood_SE403_Supplementary_Report.docx (Times New Roman, black, centred)."""
 
-    def line(par, text, size, color, bold=False, before=0, after=0):
-        par.paragraph_format.space_before = Pt(before)
-        par.paragraph_format.space_after = Pt(after)
-        set_run_font(par.add_run(text), "Segoe UI", size, color, bold=bold)
+    def cover_par(text, size, bold=False, italic=False, before=0, after=0, align=WD_ALIGN_PARAGRAPH.CENTER, line=1.3):
+        p = doc.add_paragraph()
+        p.alignment = align
+        p.paragraph_format.space_before = Twips(before)
+        p.paragraph_format.space_after = Twips(after)
+        p.paragraph_format.line_spacing = line
+        if text:
+            set_run_font(p.add_run(text), FONT, size, COVER_BLACK, bold=bold, italic=italic)
+        return p
 
-    line(cell.paragraphs[0], "DUY TAN UNIVERSITY  ·  INTERNATIONAL SCHOOL", 9.5, RGBColor(0xE2, 0xE8, 0xF0), after=2)
-    line(cell.add_paragraph(), "CMU-SE 403: SOFTWARE ARCHITECTURE", 10.0, RGBColor(0x99, 0xF6, 0xE4), bold=True, after=2)
-    line(cell.add_paragraph(), "FoodieGo: Real-Time Food Delivery and Motorbike Rides", 22.0, WHITE_RGB, bold=True, before=8, after=2)
-    line(cell.add_paragraph(), "Software Architecture Document", 16.0, WHITE_RGB, bold=True, after=4)
-    line(cell.add_paragraph(), "Da Nang launch, Hue expansion", 11.5, RGBColor(0xE2, 0xE8, 0xF0), before=4)
+    cover_par("DUY TAN UNIVERSITY", 14, bold=True, after=120)
+    logo = cover_par("", BODY_PT, after=120, line=1.0)
+    pic = logo.add_run().add_picture(str(LOGO_PATH), width=Emu(LOGO_EMU[0]), height=Emu(LOGO_EMU[1]))
+    pic._inline.docPr.set("name", "DTU logo")
+    pic._inline.docPr.set("descr", "Duy Tan University logo")
+    cover_par("INTERNATIONAL SCHOOL", 14, bold=True)
+    cover_par("CMU-SE 403: SOFTWARE ARCHITECTURE", BODY_PT, bold=True, before=1701, after=360)
+    cover_par("FoodieGo: Real-Time Food Delivery and Motorbike Rides", 14, bold=True)
+    cover_par("Software Architecture Document", 14, bold=True, after=240)
+    cover_par("Da Nang launch, Hue expansion", BODY_PT, italic=True)
 
-    doc.add_paragraph().paragraph_format.space_after = Pt(10)
-    p = doc.add_paragraph()
-    set_run_font(p.add_run("DOCUMENT CONTROL"), "Segoe UI", 10.0, NAVY_RGB, bold=True)
+    for k, name in enumerate(("Nguyễn Tấn Đức", "Nguyễn Văn Chinh", "Nguyễn Thế Huy")):
+        p = cover_par("", BODY_PT, before=1701 if k == 0 else 0, align=WD_ALIGN_PARAGRAPH.LEFT)
+        p.paragraph_format.left_indent = Twips(2268)
+        p.paragraph_format.tab_stops.add_tab_stop(Twips(4536))
+        if k == 0:
+            set_run_font(p.add_run("Team members:"), FONT, BODY_PT, COVER_BLACK, bold=True)
+        set_run_font(p.add_run("\t"), FONT, BODY_PT, COVER_BLACK)
+        set_run_font(p.add_run(name), FONT, BODY_PT, COVER_BLACK)
+    cover_par("Da Nang, December 2026", BODY_PT, bold=True, before=2400)
+
+
+def build_document_control(doc) -> None:
+    """Page after the cover (as in the supplementary report): document control and project team tables."""
+    front_title(doc, "DOCUMENT CONTROL")
     add_styled_table(
         doc,
         ["Attribute", "Specification"],
@@ -1036,12 +1138,11 @@ def build_cover_page(doc) -> None:
             ["Language", "English"],
             ["Date", "Da Nang, December 2026"],
         ],
-        col_widths_in=[2.1, 5.17],
-        font_size=9.2,
+        col_widths_in=[1.6, 4.5],
     )
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(6)
-    set_run_font(p.add_run("PROJECT TEAM"), "Segoe UI", 10.0, NAVY_RGB, bold=True)
+    p = doc.add_paragraph(style="TOC Heading")
+    add_formatted_runs(p, "PROJECT TEAM", base_size=HEADING_STYLE[1][0], base_color=NAVY_RGB, base_bold=True)
+    add_paragraph_bottom_border(p)
     add_styled_table(
         doc,
         ["Team Member", "Assigned SE 403 Roles", "Primary Ownership"],
@@ -1053,31 +1154,21 @@ def build_cover_page(doc) -> None:
             ["**Nguyễn Văn Chinh**", "Requirements Owner & Documentation Owner",
              "Stage 0 assumptions, BG-01..05, stakeholders, UC-01..10, Decree 13/2023, state machine and sequence narratives, ADR-002/004/007, R1–R10 closure, report and deck"],
         ],
-        col_widths_in=[1.65, 1.95, 3.67],
-        font_size=9.0,
+        col_widths_in=[1.3, 1.6, 3.2],
     )
-    doc.add_page_break()
 
 
-def add_toc(doc) -> None:
-    """Insert a TOC field; office.ps1 -UpdateToc fills it."""
-    front_title(doc, "Table of Contents")
+def add_toc_field(doc, title: str, instr: str, hint: str) -> None:
+    """Heading plus an empty-until-updated TOC field; `office.ps1 -UpdateToc` fills it (Word: Ctrl+A, F9)."""
+    front_title(doc, title)
     p = doc.add_paragraph()
-    for kind, text in (("begin", None), ("instr", ' TOC \\o "1-2" \\h \\z \\u '), ("separate", None), ("text", "Table of contents: open in Word and update fields (F9)."), ("end", None)):
-        r = p.add_run()
-        set_run_font(r, "Segoe UI", 9.8, SLATE_RGB)
-        if kind == "instr":
-            el = OxmlElement("w:instrText")
-            el.set(qn("xml:space"), "preserve")
-            el.text = text
-            r._r.append(el)
-        elif kind == "text":
-            r.text = text
-        else:
-            el = OxmlElement("w:fldChar")
-            el.set(qn("w:fldCharType"), kind)
-            r._r.append(el)
-    doc.add_page_break()
+    add_field_run(p, instr, BODY_PT, SLATE_RGB, result=hint)
+
+
+def add_front_lists(doc) -> None:
+    add_toc_field(doc, "Table of Contents", 'TOC \\o "1-3" \\h \\z \\u', "Table of contents: open in Word and update fields (F9).")
+    add_toc_field(doc, "List of Figures", 'TOC \\h \\z \\c "Figure"', "List of figures: open in Word and update fields (F9).")
+    add_toc_field(doc, "List of Tables", 'TOC \\h \\z \\c "Table"', "List of tables: open in Word and update fields (F9).")
 
 
 def build_crossref(doc) -> None:
@@ -1099,10 +1190,8 @@ def build_crossref(doc) -> None:
             ["Contribution", "Appendix C", "Team member contribution and peer review"],
             ["Submission checklist", "Appendix D", "Pre-submission checklist"],
         ],
-        col_widths_in=[2.0, 1.2, 4.07],
-        font_size=9.0,
+        col_widths_in=[2.0, 1.2, 2.9],
     )
-    doc.add_page_break()
 
 
 # ---------------------------------------------------------------------------
@@ -1150,7 +1239,8 @@ def build_json_evidence_summary(doc, ctx: Ctx) -> None:
         add_plain_para(doc, "Results pending.", italic=True, color=MUTED_RGB)
         return
     data = json.loads(ctx.results.read_text(encoding="utf-8"))
-    add_styled_table(doc, ["Experiment (QA)", "Target", "Measured", "Result"], evidence_rows(data), col_widths_in=[1.9, 2.3, 2.3, 0.77])
+    add_table_caption(doc, ctx)
+    add_styled_table(doc, ["Experiment (QA)", "Target", "Measured", "Result"], evidence_rows(data), col_widths_in=[1.5, 1.9, 1.9, 0.8])
 
 
 # ---------------------------------------------------------------------------
@@ -1174,13 +1264,15 @@ def build_document(ctx: Ctx, out: Path) -> None:
     doc = docx.Document()
     configure_styles(doc)
     build_cover_page(doc)
-    add_toc(doc)
+    build_document_control(doc)
+    add_front_lists(doc)
     build_crossref(doc)
 
     adr_n = 0
     for rel in MANIFEST:
         if rel == "@adr-intro":
-            add_heading(doc, "Section 3. Architecture Decision Records (ADR-001 to ADR-009)", level=1)
+            ctx.heading = "Section 3. Architecture Decision Records (ADR-001 to ADR-009)"
+            add_heading(doc, ctx.heading, level=1)
             add_plain_para(doc, ADR_INTRO)
             continue
         path = ctx.src / rel
@@ -1193,7 +1285,8 @@ def build_document(ctx: Ctx, out: Path) -> None:
         text = path.read_text(encoding="utf-8")
         if is_adr:
             first = next((l for l in text.splitlines() if l.startswith("# ")), f"# {rel}")[2:].strip()
-            add_heading(doc, f"3.{adr_n} {first}", level=2)
+            ctx.heading = f"3.{adr_n} {first}"
+            add_heading(doc, ctx.heading, level=2)
             render_markdown(doc, text, ctx, path.parent, heading_offset=1, skip_first_h1=True)
         else:
             render_markdown(doc, text, ctx, path.parent)

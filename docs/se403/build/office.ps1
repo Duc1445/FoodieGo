@@ -25,9 +25,17 @@ if ($UpdateToc) {
     $word.DisplayAlerts = 0
     $doc = $word.Documents.Open($path, $false, $false)
     $doc.Repaginate()
-    foreach ($toc in $doc.TablesOfContents) { $toc.Update() }
-    [void]$doc.Fields.Update()
-    foreach ($toc in $doc.TablesOfContents) { $toc.Update() }  # page numbers settle after the first pass
+    [void]$doc.Fields.Update()   # SEQ captions, TOC, list of figures, list of tables
+    # TOC and lists change the page count, which moves the page numbers they print: update until the count settles
+    $pages = 0
+    for ($pass = 0; $pass -lt 4; $pass++) {
+      foreach ($toc in $doc.TablesOfContents) { $toc.Update() }
+      foreach ($tof in $doc.TablesOfFigures) { $tof.Update() }
+      $doc.Repaginate()
+      $now = $doc.ComputeStatistics(2)
+      if ($now -eq $pages) { break }
+      $pages = $now
+    }
     $doc.Save()
     $doc.ExportAsFixedFormat($pdf, 17)  # wdExportFormatPDF
     Write-Host "Updated $path ($($doc.ComputeStatistics(2)) pages); PDF: $pdf"

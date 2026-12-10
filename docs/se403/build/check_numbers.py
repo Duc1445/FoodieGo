@@ -13,55 +13,58 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# ---- allow-list: design / config constants (value -> source) ----------------
+# ---- allow-list: design / config constants ((value, unit) -> source) ---------
+# unit None = any (or no) unit; "s"/"ms"/"%" = only with that unit.
 # Spec = docs/superpowers/specs/2026-12-09-se403-report-deck-rebuild-design.md
-# Code = .superpowers/sdd/2026-12-10-se403-report-deck-rebuild/code-facts.md
+# Not used on "measured" lines (see MEASURED): those need results.json/env.json.
 DESIGN = {
-    15: "offer 15 s (spec l.169/180, code)",
-    2: "lease 2 s, map target 2,000 ms (spec l.180)",
-    500: "reclaim sweep 500 ms (spec l.180)",
-    120: "search timeout / dead-zone grace 120 s (global-constraints)",
-    40: "radius step at 40 s (global-constraints)",
-    80: "radius step at 80 s (global-constraints)",
-    3007: "location-service port (spec l.166)",
-    3008: "dispatch-service port (spec l.166)",
-    3009: "realtime-gateway port (spec l.166)",
-    3000: "gateway port; 3,000 drivers (spec l.126, 166)",
-    8080: "web port (spec l.166)",
-    80: "web port inside base compose (docker-compose.yml)",
-    1000: "1,000 pings/s, 1,000 orders (spec l.126)",
-    2000: "map p95 target 2,000 ms (spec l.126)",
-    10: "match / reclaim target 10 s (spec l.127)",
-    5: "replay <= 5 s, 5-minute runs (spec l.126, 129)",
-    45: "dead zone 45 s (spec l.129)",
-    30: "30 days retention / 30 min stale orders (spec; slides R2/R10)",
-    60: "all orders settled within 60 s (global-constraints, E3)",
-    800: "800 orders in 5 min (spec l.127)",
-    100: "realtime batch 100 ms (slides l.198 / code)",
-    95: "p95 percentile definition (slides.yaml l.93)",
-    99.9: "E5 / QA-05 availability 99.9% (global-constraints)",
-    1: "error budget < 1% (spec l.127)",
-    3: "driver ping interval 3 s (spec l.126)",
-    8: "8 km radius; destructive 8/8 (global-constraints)",
-    409: "HTTP status in order API (code-facts)",
-    401: "HTTP status (authz matrix, e2e README)",
-    403: "HTTP status (authz matrix, e2e README)",
-    404: "HTTP status (authz matrix, e2e README)",
-    200: "HTTP status (authz matrix, e2e README)",
-    # stack versions, from docker-compose.yml / apps/web/package.json
-    19: "React 19 (apps/web/package.json)",
-    20: "Node.js 20 (docker-compose.yml node:20-alpine)",
-    15.0: "PostgreSQL 15 (docker-compose.yml postgres:15-alpine)",
-    7: "Redis 7 (docker-compose.yml redis:7-alpine)",
-    11: "11 evidence flows (e2e README)",
-    13: "Playwright 13/13 (e2e README)",
-    2023: "Decree 13/2023 (baseline/report.md, 00-kickoff.md)",
+    (15, "s"): "offer 15 s (spec l.169/180)",
+    (2, "s"): "lease 2 s (spec l.180)",
+    (500, "ms"): "reclaim sweep 500 ms (spec l.180)",
+    (120, "s"): "search timeout / dead-zone grace 120 s (global-constraints)",
+    (40, "s"): "radius step at 40 s (global-constraints)",
+    (80, "s"): "radius step at 80 s (global-constraints)",
+    (3007, None): "location-service port (spec l.166)",
+    (3008, None): "dispatch-service port (spec l.166)",
+    (3009, None): "realtime-gateway port (spec l.166)",
+    (3000, None): "gateway port; 3,000 drivers (spec l.126, 166)",
+    (8080, None): "web port (spec l.166)",
+    (80, None): "web port inside base compose; 80 s radius step (docker-compose.yml)",
+    (1000, None): "1,000 pings/s, 1,000 orders (spec l.126)",
+    (2000, "ms"): "map p95 target 2,000 ms (spec l.126)",
+    (10, "s"): "match / reclaim target 10 s (spec l.127)",
+    (5, "s"): "replay target 5 s (spec l.129)",
+    (3, "s"): "driver ping interval 3 s (spec l.126)",
+    (45, "s"): "dead zone 45 s (spec l.129)",
+    (30, None): "30 days retention / 30 min stale orders (slides R2/R10)",
+    (60, "s"): "all orders settled within 60 s (global-constraints, E3)",
+    (800, None): "800 orders in 5 min (spec l.127)",
+    (100, "ms"): "realtime batch 100 ms (slides l.198)",
+    (100, None): "'95 out of 100' p95 definition (slides.yaml l.93)",
+    (95, None): "p95 percentile definition (slides.yaml l.93)",
+    (99.9, "%"): "E5 / QA-05 availability 99.9% (global-constraints)",
+    (1, "%"): "error budget < 1% (spec l.127)",
+    (409, None): "HTTP status in order API (code-facts)",
+    (401, None): "HTTP status (authz matrix, e2e README)",
+    (403, None): "HTTP status (authz matrix, e2e README)",
+    (404, None): "HTTP status (authz matrix, e2e README)",
+    (200, None): "HTTP status (authz matrix, e2e README)",
+    (19, None): "React 19 (apps/web/package.json l.25)",
+    (20, None): "Node.js 20 (docker-compose.yml node:20-alpine)",
+    (15, None): "PostgreSQL 15 (docker-compose.yml postgres:15-alpine)",
+    (7, None): "Redis 7 (docker-compose.yml redis:7-alpine)",
+    (11, None): "11 evidence flows (e2e README)",
+    (13, None): "Playwright 13/13 (e2e README)",
 }
-DESIGN_FRACTIONS = {"13/2023": "Decree 13/2023 (docs/se403/report/00-kickoff.md)"}
+DESIGN_FRACTIONS = {"13/2023": "Decree 13/2023/ND-CP (docs/se403/report/00-kickoff.md:52)"}
+# Lines containing one of these words show measured values; a number with a unit
+# (or a large bare count) there must come from results.json / env.json only.
+MEASURED = re.compile(r"\b(p50|p95|p99|median|mean|max|measured)\b", re.I)
+EXEMPT = re.compile(r"target|≤|<=", re.I)  # target lines state goals, not results
 # -----------------------------------------------------------------------------
 
 NUM = re.compile(r"(?<![\w.#/-])(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*(%|ms\b|s\b))?")
-FRAC = re.compile(r"(?<![\w.])(\d+(?:,\d{3})*/\d+(?:,\d{3})*)(?![\w/])")
+FRAC = re.compile(r"(?<![\w.])(\d+(?:,\d{3})*/\d+(?:,\d{3})*)(?!\w|/(?!ND-CP))")
 STRIP = [
     re.compile(r"https?://\S+"),
     re.compile(r"\d{4}-\d{2}-\d{2}"),                 # dates
@@ -90,32 +93,49 @@ def candidates(line):
         if digits < 2 and not unit:
             continue
         dec = len(raw.split(".")[1]) if "." in raw else 0
-        yield raw + (" " + unit if unit else ""), num(raw), dec, False
+        yield raw + ((unit if unit == "%" else " " + unit) if unit else ""), num(raw), dec, False
 
-def leaves(o):
+def leaves(o, key=""):
     if isinstance(o, bool): return
-    if isinstance(o, (int, float)): yield float(o)
+    if isinstance(o, (int, float)): yield key, float(o)
     elif isinstance(o, dict):
-        for v in o.values(): yield from leaves(v)
+        for k, v in o.items():
+            if k.lower() not in ("target", "targets"):  # goals are not measurements
+                yield from leaves(v, k)
     elif isinstance(o, list):
-        for v in o: yield from leaves(v)
+        for v in o: yield from leaves(v, key)
 
-def build_sources(results, env, docs):
-    vals = set(float(k) for k in DESIGN)
-    for v in leaves(results) if results else []:
-        # ms<->s, ratio<->%, bytes<->MB/GB shown in tables
-        vals.update([v, v / 1000, v * 100, v / 100, v / 1e6, v / 1e9, v / 2**20, v / 2**30])
-    for v in leaves(env) if env else []:
-        vals.update([v, v / 1e9, v / 2**30, v / 2**20])
-    texts = set()
+def measured_values(results, env):
+    """results.json + env.json leaves -> {unit: values}; unit None = any/bare.
+    Conversions: ms<->s by key suffix (Ms / S), ratio -> % for 0..1 leaves,
+    bytes -> MB/GB only for env memory keys."""
+    by = {None: set(), "ms": set(), "s": set(), "%": set()}
+    for k, v in leaves(results) if results else []:
+        by[None].add(v)
+        kl = k.lower()
+        if k.endswith("Ms"): by["ms"].add(v); by["s"].add(v / 1000)
+        elif k.endswith("S") and "pers" not in kl: by["s"].add(v); by["ms"].add(v * 1000)
+        elif "pct" in kl or "percent" in kl: by["%"].add(v)
+        elif k == "t": by["s"].add(v)
+        elif 0 <= v <= 1: by["%"].add(v * 100)
+    for k, v in leaves(env) if env else []:
+        by[None].add(v)
+        if "bytes" in k.lower():
+            by[None].update([v / 1e6, v / 1e9, v / 2**20, v / 2**30])
+    return by
+
+def doc_values(docs):
+    vals = set()
     for t in docs:
-        texts.update(m.group(1).replace(",", "") for m in FRAC.finditer(t))
         for m in re.finditer(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?", t):
             vals.add(num(m.group(0)))
-    return vals, {t for d in docs for t in re.findall(r"\d+/\d+", d)}
+    return vals, {m for t in docs for m in re.findall(r"\d+/\d+", t)}
 
-def sourced(val, dec, vals):
+def near(val, dec, vals):
     return any(round(s, dec) == round(val, dec) for s in vals if abs(s) < 1e15)
+
+def design_ok(val, unit):
+    return any(v == val and u in (None, unit) for v, u in DESIGN)
 
 def latest_results():
     ds = sorted(p for p in (ROOT / "tests/perf/results").glob("*/results.json"))
@@ -138,7 +158,8 @@ def main(argv=None):
         print("note: no results.json found, results source skipped")
     docs = [p.read_text(encoding="utf-8") for p in
             (ROOT / "docs/v2-integration-status.md", ROOT / "docs/e2e-evidence/2026-12-09/README.md") if p.exists()]
-    vals, fracs = build_sources(results, env, docs)
+    strict = measured_values(results, env)
+    dvals, fracs = doc_values(docs)
     fracs |= set(DESIGN_FRACTIONS)
 
     bad = 0
@@ -148,7 +169,14 @@ def main(argv=None):
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if re.match(r"\s*(n|speaker|results|image):", line): continue
             for disp, v, dec, isfrac in candidates(line):
-                ok = disp in fracs if isfrac else sourced(v, dec, vals)
+                if isfrac:
+                    ok = disp in fracs
+                else:
+                    unit = "%" if disp.endswith("%") else (disp.split()[1] if " " in disp else None)
+                    if MEASURED.search(line) and not EXEMPT.search(line) and (unit or v >= 1000):
+                        ok = near(v, dec, strict[unit])
+                    else:
+                        ok = design_ok(v, unit) or near(v, dec, set().union(*strict.values()) | dvals)
                 if not ok:
                     bad += 1; print(f"{f}:{i}: {disp}")
     print(f"{bad} unsourced number(s)")

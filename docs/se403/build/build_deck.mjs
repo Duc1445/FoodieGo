@@ -87,7 +87,7 @@ const sec = (ms) => `${fmt(ms / 1000, 1)} s`;
 const ROW = {
   E1: ['E1 Position flood (QA-06)', '1,000 pings/s accepted; map p95 ≤ 2 s', (x) => {
     const st = x.steps?.[x.steps.length - 1];
-    return st ? `${fmt(st.drivers)} drivers: ${fmt(st.acceptedPerS)} pings/s; map p95 ${sec(st.mapLatencyMs.p95)}` : null;
+    return st ? `${fmt(st.drivers)} target (${fmt(st.online)} online): ${fmt(st.acceptedPerS)} pings/s; map p95 ${sec(st.mapLatencyMs.p95)}` : null;
   }],
   E2: ['E2 Lunch peak (QA-01, QA-07)', 'Match p95 ≤ 10 s; errors < 1%', (x) =>
     `${fmt(x.orders)} orders: match p95 ${sec(x.assignedMs.p95)}; errors ${fmt(x.errorRate * 100, 1)}%`],

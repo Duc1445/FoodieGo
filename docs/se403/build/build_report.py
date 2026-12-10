@@ -1061,11 +1061,11 @@ def evidence_rows(data: dict) -> list[list[str]]:
     step = (e["E1"].get("steps") or [{}])[-1]
     spec = [
         ("E1 GPS streaming (QA-06)", "≥ 1,000 accepted pings/s; map p95 ≤ 2,000 ms",
-         f"{num(step.get('acceptedPerS'))}/s, map p95 {num(g(step, 'mapLatencyMs', 'p95'))} ms, up to {num(e['E1'].get('maxSustainedDrivers'))} drivers"),
+         f"{num(step.get('acceptedPerS'))}/s, map p95 {num(g(step, 'mapLatencyMs', 'p95'))} ms at {num(step.get('drivers'))} target / {num(step.get('online'))} online drivers"),
         ("E2 Peak matching (QA-01, QA-07)", "Match p95 ≤ 10 s to ASSIGNED; errors < 1%",
          f"p95 {num(g(e['E2'], 'assignedMs', 'p95'), '{:,.0f}')} ms, errors {_pct(e['E2']['errorRate']) if isinstance(e['E2'].get('errorRate'), (int, float)) else 'n/a'}"),
         ("E3 Dispatcher failover (QA-03, QA-08)", "No double assignment; reclaim ≤ 10 s; all settled within 60 s",
-         f"double-assigned {num(e['E3'].get('doubleAssignedOrders'))}, reclaim {num(e['E3'].get('reclaimMs'))} ms, settled in {num(e['E3'].get('settledWithinS'))} s"),
+         f"double-assigned {num(e['E3'].get('doubleAssignedOrders'))}, reclaim {num(e['E3'].get('reclaimMs'))} ms, settled in {num(e['E3'].get('settledWithinS'), '{:,.1f}')} s"),
         ("E4 Offline grace and Hue (QA-02, QA-04)", "No trip cancelled; replay ≤ 5 s; Hue without code change; 0 leaks",
          f"trip {e['E4'].get('tripOutcome', 'n/a')}, replay {num(e['E4'].get('replayMs'))} ms, leaks {num(g(e['E4'], 'hue', 'crossCityLeaks'))}"),
         ("E5 Order success (QA-05)", "≥ 99.9% of orders succeed",

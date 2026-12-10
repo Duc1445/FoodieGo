@@ -81,12 +81,11 @@ async function partB(admin, log) {
   // The snapshot `lost` flag is BUSY-only, so read the last-ping time itself: gf:drv:<id>.ts is written on every accepted
   // ping (apps/location-service/src/ingest.js:40). Stale = online driver in gf:geo:danang silent for > 10 s (LOST_MS).
   const redis = createClient({ url: process.env.REDIS_URL || 'redis://:redis123@localhost:6379' });
-  await redis.connect();
   const staleNow = async () => {
     const ids = await redis.zRange(keys.geo(DANANG.city), 0, -1);
     const rows = await Promise.all(ids.map((id) => redis.hmGet(keys.drv(id), ['ts', 'online'])));
     const now = Date.now();
-    return rows.filter(([ts, on]) => on !== '0' && ts && now - Number(ts) > 10_000).length;
+    return rows.filter(([ts, on]) => on !== '0' && Number(ts) > 0 && now - Number(ts) > 10_000).length;
   };
   const res = await demoAction(admin, 'dead-zone', { city: DANANG.city, count: 20, seconds: DEAD_ZONE_S });
   if (res.status !== 202) throw new Error(`dead-zone: ${res.status} ${res.text}`);
@@ -94,6 +93,7 @@ async function partB(admin, log) {
   let staleIdlePeak = 0;
   let staleIdleAfter60s;
   try {
+    await redis.connect();
     while (Date.now() - t0 < (DEAD_ZONE_S + 5) * 1000) { staleIdlePeak = Math.max(staleIdlePeak, await staleNow()); await sleep(3000); }
     await sleep(Math.max(0, t0 + (DEAD_ZONE_S + 60) * 1000 - Date.now()));
     staleIdleAfter60s = await staleNow();

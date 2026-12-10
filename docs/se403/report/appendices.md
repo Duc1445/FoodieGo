@@ -15,7 +15,7 @@
   2. Latest-wins. Only the newest position per driver is kept. The admin map receives frames in batches, at most 10 times per second.
   3. Reconnect. The WebSocket client reconnects with growing delays and then fetches the current state again. The server does not replay missed messages. If the socket stays down, the customer order page asks the server every 5 seconds. The server pings each socket every 15 seconds.
 - Acceptable and unacceptable loss. Dropping an intermediate GPS point is acceptable, because the marker simply jumps to the newest point. Losing an order status change, an offer or a saga event is not acceptable.
-- Evidence. The target is a map latency of at most 2,000 ms at the 95th percentile. See Section 5, E1 for the measurement.
+- Evidence. The target is a map latency of at most 2,000 ms at the 95th percentile. See Section 5, E1 for the measurement. E1 measured 4,372 to 5,213 ms at p95 from 985 online drivers up (Not met).
 
 ### Mandatory Q3: How does FoodieGo expand to a new city such as Hue purely through configuration?
 
@@ -23,13 +23,13 @@
 2. Reload without redeploy. `packages/geo` checks the file's modification time (`reloadIfChanged()`), so a change is picked up while services run. In demo mode the admin page has a switch that writes the file.
 3. Isolation by key. location-service rejects pings outside the city boundary or for a disabled city. Redis keys include the city (`gf:geo:<city>`), dispatch searches only its own city, and realtime channels are per city (`gf:rt:<city>`). Customers and drivers cannot join a city channel (close code 4403).
 4. Data. Hue has restaurants with menus and stock in the seed data, and its own road graph.
-5. Evidence. See Section 5, E4 for Hue turned on with no code change and no mixed frames.
+5. Evidence. See Section 5, E4 for Hue turned on with no code change. E4 counted 1 cross-city leak, so the isolation target was Not met (Section 5.4.6).
 
 ## B.2 Six-level Bloom's taxonomy defense bank
 
 | Bloom's level | Expected examiner question | Model answer (evidence-backed) |
 |---|---|---|
-| 1. Remember | "What is latest-wins and which quality scenario does it serve?" | A performance tactic (bound the queue and drop superseded state): when a newer value for the same key arrives, the older one is not allowed to replace it. In FoodieGo it serves QA-06. A newer driver ping replaces the live position, and an older ping goes only to the trail. This keeps the live map within 2,000 ms (p95). See Section 5, E1. |
+| 1. Remember | "What is latest-wins and which quality scenario does it serve?" | A performance tactic (bound the queue and drop superseded state): when a newer value for the same key arrives, the older one is not allowed to replace it. In FoodieGo it serves QA-06. A newer driver ping replaces the live position, and an older ping goes only to the trail. The design aims at a live map within 2,000 ms (p95). E1 measured 4,372 to 5,213 ms at p95 from 985 online drivers up (Not met). See Section 5, E1. |
 | 2. Apply | "Show on your diagrams where the fencing token and the 120 s dead-zone grace are realised." | On `c4-l3-dispatch.png` and `seq-matching-offer.png`, dispatch-service takes a job under a lease, draws a token with `INCR` on `gf:fencing`, and sends it with the assignment call. order-service locks the order row and rejects a stale token with 409. On `state-machine.png` and `seq-gps-realtime.png`, a driver in PICKED_UP who loses signal keeps the trip for 120 seconds. Only after that does the system raise `DriverConnectionLost` for admin and customer. The order state does not change. |
 | 3. Analyze | "What fails if we delete the reclaim sweeper, or the fencing-token check in order-service?" | Without the sweeper (500 ms, lease 2 s), jobs held by a killed dispatch instance stay leased to a dead owner and no offer is made. QA-08 (reclaim within 10 s) fails. See Section 5, E3. Without the token check, a stalled instance that wakes up can overwrite the assignment of the other instance and one order gets two drivers (RK-02, QA-03). |
 | 4. Evaluate | "Why hybrid event-driven microservices with RabbitMQ and Redis, rather than a modular monolith or a Kafka rewrite?" | A modular monolith puts GPS traffic and money in one process, so stopping or overloading one stops the other (QA-06, QA-08). A Kafka rewrite is too much operation for three people in 15 weeks and breaks continuity with FoodieGo. The hybrid reuses RabbitMQ for the order saga with outbox and inbox, and Redis for geo search and pub/sub. The price is running two brokers (ADR-001, ADR-002, ADR-003). |

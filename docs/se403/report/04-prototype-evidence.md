@@ -105,7 +105,7 @@ We had set ourselves a limit of three runs per experiment. E3 and E4 went past i
 
 The file `meta.configChanges` has five entries, one per experiment: a restart of the gateway before the run, to reset its in-memory per-IP rate limiter. We changed no compose setting and no Docker Desktop resource. We changed test code in four commits. Commit 7b339ad makes the experiments record how many drivers came online instead of aborting when the stack cannot bring the whole fleet up. Commit 024ce90 keeps polling when one snapshot request fails. Commit 88e58c8 restarts the gateway before E4 part C. Commit b035a1b lets E4 run with a smaller fleet, slows its polling of Hue orders to every 5 s, and records the fleet size in the result. None of the four touches `apps/` or `packages/`.
 
-### 5.4.3 E1: GPS streaming (QA-06)
+### 5.4.3 E1: Position flood (QA-06)
 
 The target is at least 1,000 accepted pings per second with 3,000 drivers online, and a map latency of at most 2,000 ms at the 95th percentile.
 
@@ -132,7 +132,7 @@ The value `maxSustainedDrivers` is 0 because no step reached both halves of the 
 
 Verdict: Not met. The stack did not accept 1,000 pings per second, and it did not reach 3,000 online drivers.
 
-### 5.4.4 E2: peak matching (QA-01, QA-07)
+### 5.4.4 E2: Lunch peak (QA-01, QA-07)
 
 The target is a time to ASSIGNED of at most 10 s at the 95th percentile and an error rate below 1%, with surge above 1.0 when demand is more than 1.5 times supply (the script does not score the surge condition). The same run checks that wrong-role and forged requests are refused (QA-07).
 
@@ -164,7 +164,7 @@ The shape of the tail matches the bot code, which matters for how to read the ve
 
 Verdict: Not met. The 95th percentile of the time to ASSIGNED was 21,202 milliseconds against a target of at most 10 s. The error and role-guard parts of the target held. We do not score the surge part, because the script does not test it and the lane shows a long stretch at 1.0.
 
-### 5.4.5 E3: dispatcher failover (QA-03, QA-08)
+### 5.4.5 E3: Dispatcher kill (QA-03, QA-08)
 
 The target is no double assignment, a reclaim in at most 10 s, and all 150 orders settled in at most 60 s.
 
@@ -190,7 +190,7 @@ Only 298 drivers were online when the orders started, although the script had wa
 
 Verdict: Not met, because the time to settle was 63.9 seconds against a target of at most 60 s.
 
-### 5.4.6 E4: offline grace and Hue (QA-02, QA-04)
+### 5.4.6 E4: Dead zone and Hue (QA-02, QA-04)
 
 The target is that no trip is cancelled, that a replay finishes in at most 5 s, that Hue runs after a configuration change with no code change, and that there are 0 cross-city leaks.
 
@@ -218,7 +218,7 @@ The counted leak is the reason for the verdict. The script adds four counters in
 
 Verdict: Not met, because 1 cross-city leak was counted and the target is 0. The replay, trip, Hue matching and code-change parts of the target held on the reduced fleet.
 
-### 5.4.7 E5: order success while chat is down (QA-05)
+### 5.4.7 E5: Chat failure (QA-05)
 
 The target is at least 99.9% of orders succeeding while chat-review-service is stopped.
 

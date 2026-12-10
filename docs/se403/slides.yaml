@@ -17,13 +17,13 @@ title: "Team and roles"
 speaker: Chinh
 cards:
   - head: "Nguyễn Tấn Đức"
-    body: "Team leader and lead architect. Backend developer and product owner. Sets scope, owns the architecture and reviews quality."
+    body: "Lead Architect and Prototype Lead. Owns the architecture, the style and tactic choices, the C4 views, the core ADRs and the location, dispatch and realtime services."
   - head: "Nguyễn Thế Huy"
-    body: "Sub-architect and test lead. DevOps, release and frontend. Automated and load testing, packaging and running the stack."
+    body: "QA/Test Lead and Prototype Co-Lead. Owns the quality scenarios, the utility tree, the load and failover experiments, the test suites and the measured results."
   - head: "Nguyễn Văn Chinh"
-    body: "Fullstack developer and QA engineer. Business analyst, documentation and design. Goals, use cases, UI and acceptance tests."
+    body: "Requirements Owner and Documentation Owner. Owns business goals, stakeholders, use cases, the R1 to R10 table, the report and the deck."
 notes: |
-  Speaker: Chinh. Each of us has a lead role and a few supporting ones. Đức leads the team and the architecture, and he leads the backend. Huy leads testing and operations, so he runs the Docker stack and the measurements you will see later. I handle analysis, quality assurance, design and the documents. We reviewed each other's work throughout, and the contribution weights in the report come from that peer review.
+  Speaker: Chinh. The five standard architecture roles are shared among the three of us, and the report has the full role matrix. Đức is the lead architect and leads the prototype, including the location, dispatch and realtime services. Huy is the QA and test lead and co-leads the prototype, so he runs the load and failover experiments and owns the measured results you will see later. I own the requirements and the documentation. We reviewed each other's work throughout, and the contribution weights in the report come from that peer review.
 ---
 n: 3
 section: Problem
@@ -144,7 +144,7 @@ cards:
   - head: "Payment"
     body: "No contract with a real payment provider. Cash on delivery is the working path; VNPay is not done."
 notes: |
-  Speaker: Chinh. These constraints were fixed before we started. The stack is the one version 1 already used, which saved a lot of time. We have no budget for licences, and Decree 13 asks us to collect less location data, so we keep only the latest position and plan to delete old data after thirty days. That deletion is a design today, not code. Payment is cash on delivery because there is no real provider contract.
+  Speaker: Chinh. These constraints were fixed before we started. The stack is the one version 1 already used, which saved a lot of time. We have no budget for licences, and Decree 13 asks us to collect less location data, so we keep only the latest position and delete trail points after thirty days. A daily job in location-service does the deletion. Payment is cash on delivery because there is no real provider contract.
 ---
 n: 10
 section: Architecture
@@ -274,7 +274,7 @@ table:
     - ["RK-02 risk, high", "A stalled dispatcher wakes up and overwrites a newer assignment", "ADR-008: fencing token, 2 s lease, 500 ms reclaim sweep, two dispatchers"]
     - ["RK-03 risk, medium", "A 45 s blackout could cancel a trip that was already picked up", "120 s grace on PICKED_UP; the phone sends stored pings as one batch"]
     - ["RK-04 risk, medium", "A bad entry in config/cities.json could mislead dispatch", "Still open: a start-up check for the file is a follow-up"]
-    - ["S1 to S6 sensitivity points", "Radius steps, queue depth, lease and sweep timing, grace time, city keys", "Each is tied to a scenario and tested in E1 to E4"]
+    - ["S1 to S6 sensitivity points", "Radius steps, queue depth, lease and sweep timing, grace time, city keys", "Each is tied to a scenario and measured in E1 to E4"]
     - ["T1 to T5 trade-offs", "Fresh data against history, grace against fast escalation, shared Redis against isolation", "Freshness first; the fencing token makes the short lease safe"]
 notes: |
   Speaker: Đức. We ran a shortened ATAM on the top scenario groups: the lunch peak with the GPS stream, the dispatcher race and crash, and adding Hue while chat is isolated. It produced six sensitivity points, five trade-off points, six risks and four non-risks, and the table keeps the main ones. RK-01 and RK-02 were rated high. Our own devil's-advocate questions pointed at the same two weak spots: what if a dispatcher pauses after taking a lock, and what if a slow browser backs up the GPS queue. Design v2 answers them. It replaced the plain lock with a fencing token, a short lease and a reclaim sweep, and it made the movement lane keep only the newest position. RK-03 is handled with a 120 s grace and a batch replay. RK-04 is still open: the code checks that a point lies inside a city, but it does not yet validate the whole city file. Among the trade-offs, we chose fresh positions over a full history on the live map, and older pings still go to the trail. All of this is design. The results later show how much of it the measurements support. Four of the five experiments say Not met, and we report them that way.
@@ -307,12 +307,12 @@ table:
   header: ["Item", "Where we are", "What is missing"]
   rows:
     - ["R7 shared database", "Chat and reviews have their own schema, chat_review", "Other services still share one database; the rest is design only"]
-    - ["R10 TLS, backups, alerts", "Design only", "Nothing is built; the 30-day location deletion is also a design"]
+    - ["R10 TLS, backups, alerts", "Design only", "TLS, backups and alert rules are not built; only the 30-day trail purge runs"]
     - ["Online payment", "Cash on delivery works", "VNPay is not done"]
     - ["Dev passwords", "Production refuses default keys", "docker-compose.yml keeps dev defaults"]
     - ["Restaurant stock", "Demo reset reloads stock", "No page or API to add stock for new dishes"]
 notes: |
-  Speaker: Đức. These are the gaps. R7: only chat and reviews have their own schema; the rest of the services still share one database. R10: encryption, backups, alerts and the thirty-day data limit exist only as a design. VNPay was planned but not finished, so cash on delivery is the working payment. New dishes added by a restaurant have no stock row yet, and the report lists that as a known limit. Huy takes over from slide 22.
+  Speaker: Đức. These are the gaps. R7: only chat and reviews have their own schema; the rest of the services still share one database. R10: encryption, backups and alert rules exist only as a design. The one part of R10 that runs is the thirty-day trail purge, a daily job in location-service. VNPay was planned but not finished, so cash on delivery is the working payment. New dishes added by a restaurant have no stock row yet, and the report lists that as a known limit. Huy takes over from slide 22.
 ---
 n: 22
 section: Demo

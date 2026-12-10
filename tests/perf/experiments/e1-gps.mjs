@@ -92,7 +92,7 @@ export async function run(ctx) {
       const per = stepPerContainer(drivers, { containers: CONTAINERS, probes: PROBES });
       log(`E1 step ${drivers}: ${per} bots per container`);
       await setFleet(per);
-      await waitOnline(ctx.adminTok, drivers, 240_000);
+      const online = await waitOnline(ctx.adminTok, drivers, 240_000);
       rtts.length = 0; mapMs.length = 0; sent.clear();
       const startS = Math.round((Date.now() - t0) / 1000);
       const end = Date.now() + durationS * 1000;
@@ -101,7 +101,7 @@ export async function run(ctx) {
         timeline.push({ t: Math.round((Date.now() - t0) / 1000), acceptedPerS: Math.round(await rateNow()) });
       }
       steps.push({
-        drivers, durationS, startS, endS: Math.round((Date.now() - t0) / 1000),
+        drivers, online, durationS, startS, endS: Math.round((Date.now() - t0) / 1000),
         acceptedPerS: Math.round(await rateNow()),
         statuses: await statusesOver(durationS),
         pingRttMs: percentiles(rtts),

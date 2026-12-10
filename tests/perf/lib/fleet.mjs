@@ -16,7 +16,10 @@ export async function setFleet(perContainer, city = 'danang') {
   }
 }
 
-/** Wait until >= 98% of n drivers show as not OFFLINE on the admin snapshot. */
+/**
+ * Wait until >= 98% of n drivers show as not OFFLINE on the admin snapshot. On timeout it returns the count reached
+ * (a saturated stack that cannot bring n drivers online is a measurement, not a script error); callers record it.
+ */
 export async function waitOnline(adminTok, n, timeoutMs, city = 'danang') {
   const need = Math.floor(n * 0.98);
   const deadline = Date.now() + timeoutMs;
@@ -26,7 +29,8 @@ export async function waitOnline(adminTok, n, timeoutMs, city = 'danang') {
     if (online >= need) return online;
     await new Promise((r) => setTimeout(r, 3000));
   }
-  throw new Error(`only ${online}/${n} drivers online after ${timeoutMs} ms`);
+  console.log(`waitOnline: only ${online}/${n} drivers online after ${timeoutMs} ms, continuing`);
+  return online;
 }
 
 /**

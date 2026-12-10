@@ -121,7 +121,7 @@ export async function run(ctx) {
   const t0 = Date.now();
   try {
     await setFleet(perContainer);
-    await waitOnline(ctx.adminTok, 3000, 240_000);
+    const onlineAtStart = await waitOnline(ctx.adminTok, 3000, 240_000);
 
     const surgeTimeline = [];
     const stopSurge = sampleSurge(ctx.adminTok, t0, surgeTimeline);
@@ -147,7 +147,7 @@ export async function run(ctx) {
     const p95 = main.assignedMs.p95;
     const { createErrors, failed, unmatched, firstOfferMs, assignedMs, errorRate } = main;
     return {
-      target: TARGET, orders: ORDERS, durationS: DURATION_S, createErrors, failed, unmatched, errorRate,
+      target: TARGET, onlineAtStart, orders: ORDERS, durationS: DURATION_S, createErrors, failed, unmatched, errorRate,
       firstOfferMs, assignedMs, surgeTimeline,
       constrained: {
         offlineFraction: CONSTRAINED.offlineFraction, orders: CONSTRAINED.orders,

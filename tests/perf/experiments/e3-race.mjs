@@ -36,7 +36,7 @@ export async function run(ctx) {
   clearAuthCache();
   const admin = await adminToken();
   await setFleet(stepPerContainer(3000, { containers: 10, probes: 20 }));
-  await waitOnline(admin, 3000, 240_000);
+  const onlineAtStart = await waitOnline(admin, 3000, 240_000);
   await restartGateway();
 
   const accounts = JSON.parse(readFileSync(join(HERE, '..', '..', '..', 'scripts', 'demo', 'data', 'v1', 'sim-accounts.json'), 'utf8'));
@@ -95,7 +95,7 @@ export async function run(ctx) {
     }
     const double = doubleAssignedOrders(samples);
     return {
-      target: TARGET, orders: ORDERS, killAtMs: killedAt - t0, reclaimMs, settledWithinS,
+      target: TARGET, onlineAtStart, orders: ORDERS, killAtMs: killedAt - t0, reclaimMs, settledWithinS,
       doubleAssignedOrders: double, maxDriversWithTwoActive: maxDriversWithTwoActive(samples), finalStates, timeline,
       met: mine.size === ORDERS && reclaimMs !== null && reclaimMs <= TARGET.reclaimMs
         && settledWithinS !== null && settledWithinS <= TARGET.settleS && double === 0,

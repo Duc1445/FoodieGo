@@ -6,6 +6,7 @@ Usage:
   python docs/se403/build/render_figures.py --diagrams   # 8 architecture PNGs
   python docs/se403/build/render_figures.py --check      # exit 1 if a PNG is missing or < 20 KB
   python docs/se403/build/render_figures.py --charts <results.json>   # 6 result charts; --check --charts-too also checks them
+  python docs/se403/build/render_figures.py --slides      # 6 slide-only diagrams in figures/slides/ (large text, for the deck)
 """
 
 from __future__ import annotations
@@ -244,6 +245,8 @@ def draw_arrow(
     label_bg: str = "#FFFFFF",
     label_border: Optional[str] = None,
     head_len: float = 13,
+    label_font: Optional[ImageFont.FreeTypeFont] = None,
+    label_pad: Tuple[float, float] = (9, 4),
 ) -> None:
     pts = list(points)
     if len(pts) < 2:
@@ -287,9 +290,9 @@ def draw_arrow(
             fill=label_bg,
             text_color=color if color != C_GREY_SYNC else C_TEXT,
             border=label_border or color,
-            font=FONTS.edge,
-            pad_x=9,
-            pad_y=4,
+            font=label_font or FONTS.edge,
+            pad_x=label_pad[0],
+            pad_y=label_pad[1],
         )
 
 
@@ -1260,6 +1263,287 @@ def render_charts(results_path: Path) -> None:
 
 
 
+# ==============================================================================
+# SLIDE FIGURES (--slides): drawn for the deck, never used by the report.
+# 120 px per inch of slide, so 24 px text is about 14 pt when projected. Box names
+# only, no sub-descriptions; the dropped detail is in the speaker notes. The report
+# figures above are untouched.
+# ==============================================================================
+SLIDE_DIR = DIAGRAMS_DIR / "slides"
+SLIDE_NAMES = ["s-c4-l1", "s-c4-l2", "s-seq-matching", "s-seq-gps", "s-state", "s-deploy"]
+SW, SH = 1432, 594          # 11.93 x 4.95 in: the box build_deck.mjs gives a diagram
+SLIDE_BG = "#FCFCFA"        # same as the card behind the picture
+_SF: dict = {}
+KINDS = {"v1": (C_V1_FILL, C_V1_BORDER), "v2": (C_V2_FILL, C_TEAL_V2), "data": (C_DATA_FILL, C_BLUE_DATA),
+         "bus": (C_BUS_FILL, C_ORANGE_EVENT), "amber": (C_AMBER_FILL, C_AMBER), "red": (C_RED_FILL, C_RED_ERR),
+         "ext": ("#F1F5F9", "#64748B")}
+
+
+def _sf(kind: str):
+    if not _SF:
+        bold, reg = ["segoeuib.ttf", "arialbd.ttf"], ["segoeui.ttf", "arial.ttf"]
+        _SF.update(name=_find_font(bold, 27), sub=_find_font(reg, 24), edge=_find_font(bold, 24),
+                   zone=_find_font(bold, 26), big=_find_font(bold, 31))
+    return _SF[kind]
+
+
+def _canvas():
+    img, d = new_canvas(SW, SH)
+    d.rectangle(SBOX((0, 0, SW, SH)), fill=SLIDE_BG)
+    return img, d
+
+
+def _text(d, xy, text, kind="sub", fill=C_TEXT_MUTED, anchor="mm"):
+    d.multiline_text(SP(xy), text, font=_sf(kind), fill=fill, anchor=anchor,
+                     align="center" if anchor[0] == "m" else "left", spacing=S(4))
+
+
+def _node(d, box, name, sub=None, kind="v1"):
+    fill, border = KINDS[kind]
+    if kind == "ext":
+        draw_dashed_rect(d, box, border, 2.4, fill=fill, radius=12)
+    else:
+        draw_round_rect(d, box, 12, fill=fill, outline=border, width=3 if kind == "v2" else 2.2)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    if sub:
+        _text(d, (cx, cy - 17), name, "name", C_TEXT)
+        _text(d, (cx, cy + 17), sub, "sub", C_TEXT_MUTED)
+    else:
+        _text(d, (cx, cy), name, "name", C_TEXT)
+
+
+def _zone(d, box, title, color, fill):
+    draw_dashed_rect(d, box, color=color, width=2.4, fill=fill, radius=14)
+    _text(d, (box[0] + 16, box[1] + 9), title, "zone", C_TEXT_MUTED if color == "#94A3B8" else color, "la")
+
+
+def _arrow(d, pts, color=C_GREY_SYNC, label=None, dashed=False, both=False, at=None, t=0.5, bg="#FFFFFF"):
+    draw_arrow(d, pts, color=color, dashed=dashed, width=3.4, bidirectional=both, label=label, label_pos=at,
+               label_t=t, label_bg=bg, head_len=16, label_font=_sf("edge"), label_pad=(9, 3))
+
+
+def _tab(d, x, y, text, color, fill="#FFFFFF"):
+    """pill whose left edge is x"""
+    w = text_size(d, text, _sf("edge"))[0] / SCALE
+    draw_pill(d, x + w / 2 + 11, y, text, fill=fill, text_color=color, border=color, font=_sf("edge"), pad_x=11, pad_y=4)
+
+
+def _note(d, cx, cy, text, color=C_TEAL_V2, fill="#FFFFFF"):
+    draw_pill(d, cx, cy, text, fill=fill, text_color=color, border=color, font=_sf("edge"), pad_x=12, pad_y=4)
+
+
+def _lifeline(d, x, name, kind, half):
+    _node(d, (x - half, 8, x + half, 72), name, None, kind)
+    draw_dashed_line(d, (x, 72), (x, SH - 6), color="#94A3B8", width=2, dash=8, gap=6)
+
+
+def _save_slide(img, name):
+    finish_canvas(img, SLIDE_DIR / f"{name}.png", SW, SH)
+
+
+def render_slide_c4_l1() -> None:
+    img, d = _canvas()
+    actors = [("Customer", "orders and rides", "orders, live map"), ("Driver", "offers and GPS pings", "pings, offers"),
+              ("Merchant", "menus and preparing", "menus, orders"), ("Admin / ops", "live map and controls", "monitor, control")]
+    w = 312
+    gap = (SW - 24 - 4 * w) / 3
+    for i, (name, sub, edge) in enumerate(actors):
+        x = 12 + i * (w + gap)
+        _node(d, (x, 12, x + w, 112), name, sub, "v1")
+        _arrow(d, [(x + w / 2, 112), (x + w / 2, 205)], both=True, label=edge, at=(x + w / 2, 158))
+    plat = (130, 205, 1302, 375)
+    draw_round_rect(d, plat, 12, fill=C_V2_FILL, outline=C_TEAL_V2, width=3)
+    _text(d, (716, 232), "FoodieGo platform", "big", C_TEXT)
+    _text(d, (716, 287), "Web app, API gateway and the version 1 services: orders, stock, payment, chat", "sub", C_TEXT_MUTED)
+    _text(d, (716, 332), "New: location, dispatch (two copies), realtime gateway, driver-bot", "sub", C_TEAL_V2)
+    pay, osm = (230, 455, 690, 555), (760, 455, 1200, 555)
+    _node(d, pay, "Payment provider", "external: mock gateway, cash", "ext")
+    _node(d, osm, "OpenStreetMap", "external: map tiles", "ext")
+    _arrow(d, [(460, 375), (460, 455)], both=True, label="pay, refund", at=(460, 415))
+    _arrow(d, [(980, 375), (980, 455)], label="map tiles", at=(980, 415))
+    _save_slide(img, "s-c4-l1")
+
+
+def render_slide_c4_l2() -> None:
+    img, d = _canvas()
+    # top row: clients and the gateway
+    _node(d, (8, 10, 288, 86), "driver-bot", "simulated drivers", "v2")
+    _node(d, (330, 10, 640, 86), "API gateway", ":3000", "v1")
+    _node(d, (1112, 10, 1408, 86), "web", ":8080", "v1")
+    _arrow(d, [(288, 48), (330, 48)])
+    _arrow(d, [(1112, 48), (640, 48)], label="HTTPS", at=(876, 48))
+    # zones
+    _zone(d, (8, 172, 668, 394), "Existing core services", "#94A3B8", "#F8FAFC")
+    _zone(d, (800, 172, 1424, 394), "New: real-time mobility", C_TEAL_V2, C_TEAL_ZONE_FILL)
+    core = [("identity", "users, roles"), ("restaurant", "menus, search"), ("order", "checkout, saga"),
+            ("inventory", "stock holds"), ("payment", "pay, refund"), ("chat-review", "chat, reviews")]
+    for i, (n, s) in enumerate(core):
+        x = [24, 239, 454][i % 3]
+        y = 216 if i < 3 else 306
+        _node(d, (x, y, x + 198, y + 78), n, s, "v1")
+    _node(d, (816, 216, 1094, 294), "dispatch-1", ":3008", "v2")
+    _node(d, (816, 306, 1094, 384), "dispatch-2", ":3008", "v2")
+    _node(d, (1112, 216, 1408, 294), "realtime-gateway", ":3009", "v2")
+    _node(d, (1112, 306, 1408, 384), "location-service", ":3007", "v2")
+    # data row
+    _node(d, (8, 458, 330, 548), "PostgreSQL", "orders, fencing token", "data")
+    _node(d, (350, 458, 668, 548), "RabbitMQ :5672", "order and payment events", "bus")
+    _node(d, (800, 458, 1424, 548), "Redis :6379", "positions, locks, queue, pub/sub", "data")
+    # edges
+    _arrow(d, [(400, 86), (400, 172)], label="REST", at=(400, 129))
+    _arrow(d, [(580, 86), (580, 129), (960, 129), (960, 172)], label="/location, /dispatch", at=(770, 129))
+    _arrow(d, [(1260, 86), (1260, 216)], both=True, label="WebSocket", at=(1260, 129))
+    _arrow(d, [(816, 255), (652, 255)], label="assign\n+ token", at=(734, 255))
+    _arrow(d, [(140, 394), (140, 458)], C_BLUE_DATA, both=True, label="SQL", at=(140, 428))
+    _arrow(d, [(510, 394), (510, 458)], C_ORANGE_EVENT, dashed=True, label="events", at=(510, 428))
+    _arrow(d, [(668, 503), (734, 503), (734, 345), (816, 345)], C_ORANGE_EVENT, dashed=True, label="events", at=(734, 440))
+    _arrow(d, [(1000, 394), (1000, 458)], C_BLUE_DATA, both=True, label="GEO, locks, pub/sub", at=(1000, 428))
+    # key
+    draw_round_rect(d, (10, 564, 34, 584), 5, fill=C_V2_FILL, outline=C_TEAL_V2, width=2.4)
+    _text(d, (44, 574), "New in this project", "sub", C_TEXT_MUTED, "lm")
+    draw_round_rect(d, (270, 564, 294, 584), 5, fill=C_V1_FILL, outline=C_V1_BORDER, width=2.2)
+    _text(d, (304, 574), "Existing", "sub", C_TEXT_MUTED, "lm")
+    _save_slide(img, "s-c4-l2")
+
+
+def render_slide_seq_matching() -> None:
+    img, d = _canvas()
+    X = dict(ord=135, dsp=470, rds=800, drv=1085, db=1318)
+    draw_dashed_rect(d, (30, 452, 1402, 590), color=C_RED_ERR, width=2.4, fill=C_RED_FILL, radius=12)
+    for k, name, kind, half in [("ord", "order-service", "v1", 108), ("dsp", "dispatch-1/-2", "v2", 108),
+                                ("rds", "Redis", "v2", 80), ("drv", "Driver", "v1", 80), ("db", "Postgres", "v1", 92)]:
+        _lifeline(d, X[k], name, kind, half)
+    y = 112
+
+    def msg(a, b, text, color=C_GREY_SYNC, dashed=False, bg="#FFFFFF"):
+        nonlocal y
+        _arrow(d, [(X[a], y), (X[b], y)], color, text, dashed, bg=bg)
+        y += 46
+
+    msg("ord", "dsp", "order, via RabbitMQ", C_ORANGE_EVENT, True)
+    msg("dsp", "rds", "lease the job, 2 s", C_BLUE_DATA)
+    msg("dsp", "rds", "nearest driver, 2-8 km", C_BLUE_DATA)
+    msg("dsp", "rds", "next fencing token, T", C_BLUE_DATA)
+    msg("rds", "drv", "offer, 15 s", C_ORANGE_EVENT, True)
+    msg("drv", "dsp", "accept")
+    msg("dsp", "ord", "assign + token T")
+    msg("ord", "db", "lock row, newest token wins", C_BLUE_DATA)
+    _tab(d, 48, 475, "alt: a late dispatcher still holds token T-1", C_RED_ERR)
+    y = 523
+    msg("dsp", "ord", "assign + token T-1", C_RED_ERR, bg=C_RED_FILL)
+    msg("ord", "dsp", "409 stale token", C_RED_ERR, bg=C_RED_FILL)
+    _save_slide(img, "s-seq-matching")
+
+
+def render_slide_seq_gps() -> None:
+    img, d = _canvas()
+    X = dict(drv=125, loc=430, rds=730, rt=1010, web=1310)
+    draw_dashed_rect(d, (20, 86, 1412, 352), color=C_TEAL_V2, width=2.4, fill="#F8FAFC", radius=12)
+    draw_dashed_rect(d, (20, 362, 1412, 442), color=C_AMBER, width=2.4, fill=C_AMBER_FILL, radius=12)
+    draw_dashed_rect(d, (20, 452, 1412, 590), color=C_GREEN, width=2.4, fill="#ECFDF5", radius=12)
+    for k, name, kind, half in [("drv", "Driver phone", "v1", 105), ("loc", "location-service", "v2", 135),
+                                ("rds", "Redis", "v2", 75), ("rt", "realtime-gateway", "v2", 135), ("web", "Live map", "v1", 90)]:
+        _lifeline(d, X[k], name, kind, half)
+    _tab(d, 34, 108, "A. Signal ok: a ping every 3 s", C_TEAL_V2)
+
+    def msg(y, a, b, text, color=C_GREY_SYNC, dashed=False, bg="#FFFFFF"):
+        _arrow(d, [(X[a], y), (X[b], y)], color, text, dashed, bg=bg)
+
+    msg(154, "drv", "loc", "ping, every 3 s")
+    _note(d, X["loc"], 198, "keep only the newest")
+    msg(242, "loc", "rds", "save position, publish", C_BLUE_DATA)
+    msg(286, "rds", "rt", "pub/sub", C_ORANGE_EVENT, True)
+    msg(330, "rt", "web", "batch, 100 ms")
+    _tab(d, 34, 384, "B. Dead zone, 45 s", C_AMBER)
+    _note(d, 716, 424, "No signal: the phone keeps its pings. The order stays PICKED_UP (grace 120 s).", C_AMBER, C_AMBER_FILL)
+    _tab(d, 34, 474, "C. Signal returns", C_GREEN)
+    msg(518, "drv", "loc", "one batch of pings", C_GREEN, bg="#ECFDF5")
+    msg(564, "loc", "rds", "accepted, oldest first", C_BLUE_DATA, bg="#ECFDF5")
+    _save_slide(img, "s-seq-gps")
+
+
+def _rule(d, y, lead, rest, color):
+    w = text_size(d, lead + " ", _sf("edge"))[0] / SCALE
+    _text(d, (30, y), lead, "edge", color, "lm")
+    _text(d, (30 + w, y), rest, "sub", C_TEXT_MUTED, "lm")
+
+
+def render_slide_state() -> None:
+    img, d = _canvas()
+    ya, yb = 104, 184           # top row boxes
+    ym = (ya + yb) // 2
+    d.ellipse(SBOX((12, ym - 13, 38, ym + 13)), fill=C_TEXT)
+    boxes = {"CREATED": (64, 226, C_V1_FILL, C_V1_BORDER), "SEARCHING_DRIVER": (420, 700, C_V2_FILL, C_TEAL_V2),
+             "ASSIGNED": (880, 1050, C_V2_FILL, C_TEAL_V2), "PICKED_UP": (1220, 1400, C_V2_FILL, C_TEAL_V2)}
+    for n, (x1, x2, f, b) in boxes.items():
+        draw_round_rect(d, (x1, ya, x2, yb), 16, fill=f, outline=b, width=3)
+        _text(d, ((x1 + x2) / 2, ym), n, "name", C_TEXT)
+    ty1, ty2 = 330, 410
+    terms = {"CANCELLED": (470, 650, C_AMBER_FILL, C_AMBER), "FAILED": (880, 1050, C_RED_FILL, C_RED_ERR),
+             "DELIVERED": (1220, 1400, "#ECFDF5", C_GREEN)}
+    for n, (x1, x2, f, b) in terms.items():
+        draw_round_rect(d, (x1, ty1, x2, ty2), 16, fill=f, outline=b, width=3)
+        draw_round_rect(d, (x1 + 5, ty1 + 5, x2 - 5, ty2 - 5), 12, fill=f, outline=b, width=1.6)
+        _text(d, ((x1 + x2) / 2, (ty1 + ty2) / 2), n, "name", C_TEXT)
+    _arrow(d, [(38, ym), (64, ym)])
+    _arrow(d, [(226, ym), (420, ym)], C_ORANGE_EVENT, dashed=True, label="merchant\naccepts", at=(323, ym - 62))
+    _arrow(d, [(700, ym - 18), (880, ym - 18)], C_BLUE_DATA, label="driver\naccepts", at=(790, ym - 80))
+    _arrow(d, [(880, ym + 22), (700, ym + 22)], C_AMBER, label="requeue", at=(790, 211), bg=C_AMBER_FILL)
+    _arrow(d, [(1050, ym), (1220, ym)], label="driver\npicks up", at=(1135, ym - 62))
+    _arrow(d, [(1310, yb), (1310, ty1)], C_GREEN)
+    # cancel bus (amber) and fail bus (red)
+    cy_, fy_ = 252, 296
+    for cx in (145, 560, 965, 1310):
+        d.line([SP((cx - 60, yb)), SP((cx - 60, cy_))], fill=C_AMBER, width=S(3.2))
+        d.line([SP((cx + 60, yb)), SP((cx + 60, fy_))], fill=C_RED_ERR, width=S(3.2))
+    d.line([SP((85, cy_)), SP((1250, cy_))], fill=C_AMBER, width=S(3.2))
+    d.line([SP((205, fy_)), SP((1370, fy_))], fill=C_RED_ERR, width=S(3.2))
+    _arrow(d, [(540, cy_), (540, ty1)], C_AMBER)
+    _arrow(d, [(940, fy_), (940, ty1)], C_RED_ERR)
+    _note(d, 300, cy_, "cancel", C_AMBER, C_AMBER_FILL)
+    _note(d, 300, fy_, "fail", C_RED_ERR, C_RED_FILL)
+    _rule(d, 462, "Cancel:", "customer, merchant, admin or system. After pickup only admin or system.", C_AMBER)
+    _rule(d, 506, "Fail:", "system, the dispatcher after 120 s with no driver, or admin.", C_RED_ERR)
+    _rule(d, 550, "Delivered:", "the driver or an admin confirms. A move not in the table gets 409, a wrong role 403.", C_GREEN)
+    _save_slide(img, "s-state")
+
+
+def render_slide_deploy() -> None:
+    img, d = _canvas()
+    _zone(d, (8, 8, 900, 530), "Today: one Docker host, docker compose up", "#334155", "#F8FAFC")
+    _node(d, (28, 56, 300, 132), "web", ":8080", "v1")
+    _node(d, (350, 56, 650, 132), "API gateway", ":3000", "v1")
+    _arrow(d, [(300, 94), (350, 94)], both=True)
+    _zone(d, (28, 152, 440, 292), "Existing core", "#94A3B8", "#FFFFFF")
+    _text(d, (234, 242), "identity, restaurant, order,\ninventory, payment, chat-review", "sub", C_TEXT_MUTED)
+    _zone(d, (468, 152, 880, 292), "New", C_TEAL_V2, C_TEAL_ZONE_FILL)
+    _text(d, (674, 242), "location, dispatch-1, dispatch-2,\nrealtime-gateway, driver-bot", "sub", C_TEXT_MUTED)
+    _node(d, (28, 330, 300, 420), "PostgreSQL", ":5432", "data")
+    _node(d, (326, 330, 598, 420), "RabbitMQ", ":5672", "bus")
+    _node(d, (624, 330, 880, 420), "Redis", ":6379", "data")
+    _node(d, (28, 446, 880, 516), "Prometheus and Grafana: dispatchers, reclaims, map delay", None, "v1")
+    # production direction
+    draw_dashed_rect(d, (930, 8, 1424, 530), color=C_AMBER, width=2.4, fill=C_AMBER_FILL, radius=14)
+    _text(d, (948, 17), "Production direction", "zone", C_AMBER, "la")
+    _text(d, (948, 52), "design only, not built", "sub", C_AMBER, "la")
+    prod = ["TLS at the edge", "One dispatch group per city", "Redis with a replica", "RabbitMQ cluster", "PostgreSQL standby"]
+    for i, t in enumerate(prod):
+        y = 94 + i * 85
+        draw_round_rect(d, (950, y, 1404, y + 70), 12, fill="#FFFFFF", outline=C_AMBER, width=2.2)
+        _text(d, (1177, y + 35), t, "name", C_TEXT)
+    # Hue
+    draw_round_rect(d, (8, 540, 1424, 590), 12, fill=C_V2_FILL, outline=C_TEAL_V2, width=2.6)
+    _text(d, (716, 565), "Add Hue: one new entry in config/cities.json, no code change", "name", C_TEAL_V2)
+    _save_slide(img, "s-deploy")
+
+
+def render_slides() -> None:
+    for fn in (render_slide_c4_l1, render_slide_c4_l2, render_slide_seq_matching, render_slide_seq_gps,
+               render_slide_state, render_slide_deploy):
+        fn()
+    print(f"Rendered {len(SLIDE_NAMES)} slide figures to {SLIDE_DIR}")
+
+
 def render_all_diagrams() -> None:
     render_c4_l1_context()
     render_c4_l2_container()
@@ -1288,14 +1572,17 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Exit 1 if a diagram is missing or smaller than 20 KB.")
     parser.add_argument("--charts", metavar="RESULTS_JSON", help="Render the 6 result charts from a results JSON.")
     parser.add_argument("--charts-too", action="store_true", help="With --check: also require the 6 chart PNGs.")
+    parser.add_argument("--slides", action="store_true", help="Render the slide-only versions (figures/slides/, large text, for the deck).")
     args = parser.parse_args()
-    if not (args.diagrams or args.check or args.charts):
+    if not (args.diagrams or args.check or args.charts or args.slides):
         parser.print_help()
         raise SystemExit(1)
     if args.diagrams:
         render_all_diagrams()
     if args.charts:
         render_charts(Path(args.charts))
+    if args.slides:
+        render_slides()
     if args.check:
         raise SystemExit(check(args.charts_too))
 

@@ -82,6 +82,7 @@ eyebrow: "03 · DRIVERS · GOALS"
 title: "Five business goals, each with a number"
 speaker: Chinh
 table:
+  colw: [1.3, 5.4, 5.43]
   header: ["Goal", "What the business wants", "How we measure it"]
   rows:
     - ["BG-01", "One service for food delivery and motorbike rides in Da Nang", "3,000 drivers, live map within 2 s (p95)"]
@@ -167,9 +168,9 @@ layout: diagram
 eyebrow: "04 · ARCHITECTURE · SYSTEM CONTEXT"
 title: "FoodieGo and the world around it"
 speaker: Đức
-image: figures/c4-l1-context.png
+image: figures/slides/s-c4-l1.png
 notes: |
-  Speaker: Đức. This is the context view. Four kinds of people use one web app: customer, merchant, driver and admin. Outside the system there are few things we depend on at run time. Map tiles come from OpenStreetMap. The payment gateway is a mock plus cash on delivery. At development time, GitHub Actions and SonarQube build, test and scan the code. The short outside list lets us test the whole system on one machine.
+  Speaker: Đức. This is the context view. Four kinds of people use one web app: customer, merchant, driver and admin. The box in the middle is the platform: the version 1 services plus the new location, dispatch, realtime and driver-bot parts. Only two things sit outside it at run time. Map tiles come from OpenStreetMap, loaded by the browser. Payment goes to a mock gateway, with cash on delivery as the working path. The short outside list lets us test the whole system on one machine. The report has the same view with every arrow labelled and the legend.
 ---
 n: 12
 section: Architecture
@@ -177,9 +178,9 @@ layout: diagram
 eyebrow: "04 · ARCHITECTURE · BUILDING BLOCKS"
 title: "The building blocks, with new ones marked"
 speaker: Đức
-image: figures/c4-l2-container.png
+image: figures/slides/s-c4-l2.png
 notes: |
-  Speaker: Đức. This is one system, with the new parts marked. From version 1 we keep the web app, the gateway on port 3000, identity, restaurant, order, inventory and payment services, plus PostgreSQL, RabbitMQ and Redis. New are location-service on 3007, two dispatch-service instances on 3008, realtime-gateway on 3009 and driver-bot. Chat and reviews run as a separate service, so their failures do not reach ordering. The web app is on port 8080 locally, and port 80 in the base compose file.
+  Speaker: Đức. This is one system, with the new parts in teal. From version 1 we keep the web app, the gateway on port 3000, the identity, restaurant, order, inventory and payment services, plus PostgreSQL, RabbitMQ and Redis. New are location-service on 3007, two dispatch-service instances on 3008, realtime-gateway on 3009 and driver-bot. Chat and reviews run as a separate service, so their failures do not reach ordering. Follow the arrows. Orders go through PostgreSQL and RabbitMQ, and RabbitMQ hands order status changes to the dispatchers. The dispatchers and location-service keep positions, locks and the job queue in Redis, and realtime-gateway pushes the live map to browsers over WebSocket. A dispatcher calls the order service to assign a driver and sends a fencing token with that call. The web app is on port 8080 locally, and port 80 in the base compose file. Prometheus and Grafana are on the deployment slide; the report figure also lists the other ports.
 ---
 n: 13
 section: Architecture
@@ -201,73 +202,84 @@ notes: |
 ---
 n: 14
 section: Architecture
-layout: twocol
+layout: diagram
 eyebrow: "04 · ARCHITECTURE · MATCHING"
 title: "Matching an order without giving it to two drivers"
 speaker: Đức
-image: figures/seq-matching-offer.png
-cards:
-  - head: "Offer with a 15 s timer"
-    body: "The nearest driver gets an offer. If they decline or let it expire, it moves to the next one."
-  - head: "Fencing token and 2 s lease"
-    body: "The winning dispatcher gets a lock with a rising number. A late dispatcher with a stale token gets a 409."
-  - head: "Search widens"
-    body: "Radius 2 km, then 5 km at 40 s, then 8 km at 80 s. The search stops at 120 s."
+image: figures/slides/s-seq-matching.png
 notes: |
-  Speaker: Đức. Two dispatcher copies compete for each order. The winner holds a lease of two seconds and a fencing token, a number that only goes up. The order service locks the order row and compares tokens, so a slow dispatcher that wakes up late gets a 409 and the order is assigned once. A sweep every 500 milliseconds reclaims work from a dead dispatcher. The driver sees a fifteen second offer. If nobody takes it, the radius grows from two to five to eight kilometres.
+  Speaker: Đức. Two dispatcher copies compete for each order. The order service announces a searching order through RabbitMQ. A dispatcher leases the job for 2 s, so the other copy leaves it alone, and looks in Redis for the nearest free driver. The radius starts at 2 km, grows to 5 km at 40 s and to 8 km at 80 s, and the search stops at 120 s. Before it makes the offer, the dispatcher takes a fencing token, a number that only goes up. The driver sees a 15 s offer. If the driver declines or lets it expire, the order moves to the next driver. When a driver accepts, the dispatcher calls the order service with the token. The order service locks the order row and compares tokens, so a slow dispatcher that wakes up late with an older token gets a 409 and the order is assigned once. A sweep every 500 milliseconds returns the jobs of a dead dispatcher to the queue. The slide keeps the main steps; the report diagram shows all of them.
 ---
 n: 15
 section: Architecture
-layout: twocol
+layout: diagram
 eyebrow: "04 · ARCHITECTURE · LOST SIGNAL"
 title: "A driver drives into a 45 second dead zone"
 speaker: Đức
-image: figures/seq-gps-realtime.png
-cards:
-  - head: "Normal running"
-    body: "Drivers report every 3 seconds. The newest position wins and older ones are dropped."
-  - head: "Signal is lost"
-    body: "A trip already picked up stays alive. The grace period is 120 seconds, more than twice the blackout."
-  - head: "Signal returns"
-    body: "The phone sends the positions it stored while offline as one batch, and the server accepts it."
+image: figures/slides/s-seq-gps.png
 notes: |
-  Speaker: Đức. A driver who loses signal for forty-five seconds must not lose the trip. The server gives a picked-up order a grace period of one hundred and twenty seconds. When the phone comes back, it sends the points it stored on the device as one batch, and the server accepts them. The server does not replay missed messages; the latest position per driver simply wins. In our end-to-end test, the driver stays silent for forty-five seconds and then posts fifteen points. The order stays PICKED_UP and the batch is accepted. The replay time is one of the E4 measurements.
+  Speaker: Đức. A driver who loses signal for forty-five seconds must not lose the trip. Top band: with signal, the phone sends a ping every 3 s. location-service keeps only the newest position per driver, saves it in Redis and publishes it, and realtime-gateway sends the live map one batch every 100 ms. Middle band: with no signal, the phone keeps its pings, and the server gives a picked-up order a grace period of 120 s, more than twice the blackout. Bottom band: when the phone comes back, it sends the stored points as one batch, and the server accepts them oldest first. The server does not replay missed messages; the latest position per driver simply wins. In our end-to-end test, the driver stays silent for forty-five seconds and then posts fifteen points. The order stays PICKED_UP and the batch is accepted. The replay time is one of the E4 measurements. If a browser loses its socket, the customer page asks the server every 5 s until it reconnects; that path is in the report diagram.
 ---
 n: 16
 section: Architecture
-layout: twocol
+layout: diagram
 eyebrow: "04 · ARCHITECTURE · ORDER LIFE"
 title: "The life of one order or ride"
 speaker: Đức
-image: figures/state-machine.png
-cards:
-  - head: "Seven states, one path"
-    body: "CREATED, SEARCHING_DRIVER, ASSIGNED, PICKED_UP, DELIVERED, plus CANCELLED and FAILED. Food and rides share them."
-  - head: "Cash and the restaurant step"
-    body: "A food order stays CREATED until stock is held, payment is settled or cash is chosen, and the restaurant accepts."
-  - head: "Cancel and stuck orders"
-    body: "Customers cancel only before the restaurant accepts. A sweep flags stuck orders; admins deliver or cancel them."
+image: figures/slides/s-state.png
 notes: |
-  Speaker: Đức. Version 1 had undefined states, which was risk R1. Now there are seven. The customer can cancel only before the restaurant accepts; after that the API answers 409 MERCHANT_ALREADY_ACCEPTED. Driver search starts when the restaurant accepts. An order left in CREATED for thirty minutes becomes FAILED, with stock and money released. Rides skip the restaurant step. If a picked-up order waits too long, a sweep flags it and an admin settles it with one of two buttons.
+  Speaker: Đức. Version 1 had undefined states, which was risk R1. Now there are seven, and food orders and rides share them. A food order stays CREATED until stock is held, payment is settled or cash is chosen, and the restaurant accepts; only then does the driver search start. Rides skip the restaurant step. The customer can cancel only before the restaurant accepts; after that the API answers 409 MERCHANT_ALREADY_ACCEPTED. An order left in CREATED for thirty minutes becomes FAILED, with stock and money released. A move that is not in the table gets 409, and a legal move by the wrong role gets 403. If a picked-up order waits too long, a sweep flags it and an admin settles it with one of two buttons, deliver or cancel.
 ---
 n: 17
 section: Architecture
-layout: twocol
+layout: diagram
 eyebrow: "04 · ARCHITECTURE · DEPLOYMENT"
 title: "Where it runs, and how Hue is added"
 speaker: Đức
-image: figures/deployment.png
-cards:
-  - head: "One compose file"
-    body: "All services, two dispatch instances, PostgreSQL, Redis, RabbitMQ, Prometheus and Grafana run on one host."
-  - head: "Watching it"
-    body: "Prometheus scrapes the services. The Grafana GoFood Live dashboard shows dispatchers, reclaims and map delay."
-  - head: "Adding Hue"
-    body: "A new entry in config/cities.json: bounds, base fare, search radius. No code change. Data stays separate by city."
+image: figures/slides/s-deploy.png
 notes: |
-  Speaker: Đức. Everything runs from one Docker Compose file, with two dispatch instances so we can kill one and watch the other take over. Prometheus and Grafana come with it, so the failover and the map delay are visible on a dashboard. For production we would add TLS, standby databases and a load balancer, but those are design only. Hue is added through configuration. Each city has its own bounds check, driver index and live-update room.
+  Speaker: Đức. Everything runs from one Docker Compose file on one host: all the services, two dispatch instances so we can kill one and watch the other take over, PostgreSQL, Redis, RabbitMQ, Prometheus and Grafana. Prometheus scrapes the services, and the Grafana GoFood Live dashboard shows dispatchers, reclaims and map delay, so a failover is visible. The right side is the production direction: TLS at a load balancer, one dispatch group per city, a Redis replica, a RabbitMQ cluster and a PostgreSQL standby with backups. Those are design only, and no measurement ran on them. Hue is added through configuration: a new entry in config/cities.json with bounds, base fare and search radius, and no code change. Each city has its own bounds check, driver index and live-update room, so data stays separate by city.
 ---
 n: 18
+section: Architecture
+layout: table
+eyebrow: "04 · ARCHITECTURE · DECISIONS"
+title: "The key decisions, one line each"
+speaker: Đức
+table:
+  colw: [3.0, 6.8, 2.33]
+  header: ["Record", "What we decided", "Serves"]
+  rows:
+    - ["ADR-001", "Keep the version 1 services and add the live features in the same monorepo", "QA-01, QA-05, QA-06, QA-08"]
+    - ["ADR-009 (replaces ADR-002)", "Orders on RabbitMQ, movement on Redis; movement keeps only the newest position per driver", "QA-06, QA-01"]
+    - ["ADR-003", "Redis GEO with one key per city for nearest-driver search and surge", "QA-01, QA-04, QA-06"]
+    - ["ADR-004", "WebSocket through realtime-gateway, fed by Redis pub/sub", "QA-06, QA-02"]
+    - ["ADR-008 (replaces ADR-005)", "Fencing token, 2 s job lease and 500 ms reclaim sweep instead of a plain Redis lock", "QA-03, QA-08"]
+    - ["ADR-006", "Cities live in config/cities.json, so Hue needs no code change", "QA-04"]
+    - ["ADR-007", "Keep only the newest GPS point hot; sample the trip trail and delete it after 30 days", "QA-06"]
+notes: |
+  Speaker: Đức. The report holds nine decision records, each with context, three options, the decision, its good and bad consequences, and the quality scenarios it serves. This slide shows the ones that shaped the design. ADR-001 keeps version 1 and adds services in the same monorepo. ADR-003 and ADR-004 give us Redis GEO per city and WebSocket push. ADR-006 makes Hue a configuration change. ADR-007 keeps only the latest position hot and deletes the trail after 30 days, which follows the data-minimisation rule; that deletion runs once a day in location-service. Two records were replaced after our review. ADR-002 became ADR-009 because queued GPS frames could make the map lag. ADR-005 became ADR-008 because a plain Redis lock lets a stalled dispatcher overwrite a newer assignment. The next slide shows how that review went. The repository folder docs/ADR uses different numbers; the report has a table that maps one to the other.
+---
+n: 19
+section: Risks
+layout: table
+eyebrow: "05 · RISKS · ATAM REVIEW AND DESIGN V2"
+title: "What the ATAM found and what design v2 changed"
+speaker: Đức
+table:
+  colw: [2.7, 4.5, 4.93]
+  header: ["Finding", "Why it matters", "What design v2 changed"]
+  rows:
+    - ["RK-01 risk, high", "A queue of GPS frames makes the map lag and delays offers", "ADR-009: newest position per driver wins; movement and orders use separate lanes"]
+    - ["RK-02 risk, high", "A stalled dispatcher wakes up and overwrites a newer assignment", "ADR-008: fencing token, 2 s lease, 500 ms reclaim sweep, two dispatchers"]
+    - ["RK-03 risk, medium", "A 45 s blackout could cancel a trip that was already picked up", "120 s grace on PICKED_UP; the phone sends stored pings as one batch"]
+    - ["RK-04 risk, medium", "A bad entry in config/cities.json could mislead dispatch", "Still open: a start-up check for the file is a follow-up"]
+    - ["S1 to S6 sensitivity points", "Radius steps, queue depth, lease and sweep timing, grace time, city keys", "Each is tied to a scenario and tested in E1 to E4"]
+    - ["T1 to T5 trade-offs", "Fresh data against history, grace against fast escalation, shared Redis against isolation", "Freshness first; the fencing token makes the short lease safe"]
+notes: |
+  Speaker: Đức. We ran a shortened ATAM on the top scenario groups: the lunch peak with the GPS stream, the dispatcher race and crash, and adding Hue while chat is isolated. It produced six sensitivity points, five trade-off points, six risks and four non-risks, and the table keeps the main ones. RK-01 and RK-02 were rated high. Our own devil's-advocate questions pointed at the same two weak spots: what if a dispatcher pauses after taking a lock, and what if a slow browser backs up the GPS queue. Design v2 answers them. It replaced the plain lock with a fencing token, a short lease and a reclaim sweep, and it made the movement lane keep only the newest position. RK-03 is handled with a 120 s grace and a batch replay. RK-04 is still open: the code checks that a point lies inside a city, but it does not yet validate the whole city file. Among the trade-offs, we chose fresh positions over a full history on the live map, and older pings still go to the trail. All of this is design. The results later show how much of it the measurements support. Four of the five experiments say Not met, and we report them that way.
+---
+n: 20
 section: Risks
 layout: table
 eyebrow: "05 · RISKS · FIXED AND TESTED"
@@ -285,7 +297,7 @@ table:
 notes: |
   Speaker: Đức. Version 1 review found ten risks, R1 to R10. Eight of them are closed in the code and each has a test. The order flow no longer sticks on undefined states, payment and stock messages are wired end to end, and the gateway checks tokens. One caveat on R8: in production mode the gateway and payment service refuse to start with default keys, but the development compose file still carries default passwords.
 ---
-n: 19
+n: 21
 section: Risks
 layout: table
 eyebrow: "05 · RISKS · STILL OPEN"
@@ -300,9 +312,9 @@ table:
     - ["Dev passwords", "Production refuses default keys", "docker-compose.yml keeps dev defaults"]
     - ["Restaurant stock", "Demo reset reloads stock", "No page or API to add stock for new dishes"]
 notes: |
-  Speaker: Đức. These are the gaps. R7: only chat and reviews have their own schema; the rest of the services still share one database. R10: encryption, backups, alerts and the thirty-day data limit exist only as a design. VNPay was planned but not finished, so cash on delivery is the working payment. New dishes added by a restaurant have no stock row yet, and the report lists that as a known limit. Huy takes over from slide 20.
+  Speaker: Đức. These are the gaps. R7: only chat and reviews have their own schema; the rest of the services still share one database. R10: encryption, backups, alerts and the thirty-day data limit exist only as a design. VNPay was planned but not finished, so cash on delivery is the working payment. New dishes added by a restaurant have no stock row yet, and the report lists that as a known limit. Huy takes over from slide 22.
 ---
-n: 20
+n: 22
 section: Demo
 layout: screens
 eyebrow: "06 · DEMO · A FOOD ORDER, END TO END"
@@ -321,7 +333,7 @@ captions:
 notes: |
   Speaker: Huy. This is flow one of our eleven recorded flows, on the real Docker stack. The customer checks out with cash on delivery and the order is CREATED. The merchant accepts, and only then does the driver search start. The driver sees an offer with a fifteen second countdown and accepts. The customer follows the driver on the live map. Each step is a screenshot from a Playwright run that also kept video and traces. If the live demo fails, we use these.
 ---
-n: 21
+n: 23
 section: Demo
 layout: screens
 eyebrow: "06 · DEMO · RIDES, SURGE, DEAD ZONE, DASHBOARD"
@@ -340,7 +352,7 @@ captions:
 notes: |
   Speaker: Huy. These four come from other flows. A ride booking shows the same offer modal. In the surge flow the admin raises demand, and the customer's quote shows a surge badge, then the price returns to normal. The dead-zone flow shows grey markers for bots that went silent. The last image is Grafana during the failover flow: we kill dispatch-1, dispatch-2 takes over, and the order is still assigned. The other flows cover Hue, stuck orders, authorization and the dashboard.
 ---
-n: 22
+n: 24
 section: Results
 layout: results
 eyebrow: "07 · RESULTS · MEASURED ON THE DOCKER STACK"
@@ -350,7 +362,7 @@ results: E1..E5
 notes: |
   Speaker: Huy. This table comes straight from the results file of our measurement run, so we did not type any number by hand. Each row is one experiment on the full Docker stack. E1 is the position flood (QA-06), with a goal of at least one thousand accepted pings a second and a map within two seconds. E2 is the lunch peak (QA-01, QA-07). E3 is a dispatcher kill and races (QA-03, QA-08). E4 is the dead zone and the Hue switch (QA-02, QA-04). E5 is chat failing at peak (QA-05). Four rows say Not met and we left them that way. The laptop could not bring every bot online, so the fleet was smaller than planned: 2,283 online at the top E1 step, and E4 ran with 1,000 bots. Most failed attempts were test-script or environment problems we fixed in the test code; every attempt is kept in the results file.
 ---
-n: 23
+n: 25
 section: Results
 layout: cards
 eyebrow: "07 · RESULTS · LESSONS"
@@ -368,7 +380,7 @@ cards:
 notes: |
   Speaker: Huy. Running the real stack found bugs that unit tests missed. The admin map ignored batched location frames. A driver's GPS stopped once they accepted an order. One delivery endpoint exposed data to other users, so it now allows only the customer, the driver and admins. Each fix has a test. If we started again, we would integrate earlier and split the database sooner. AI helped us draft and review, and the appendix log shows what we accepted and rejected.
 ---
-n: 24
+n: 26
 section: Q&A
 layout: closing
 eyebrow: "08 · Q&A"
@@ -401,24 +413,42 @@ notes: |
 ---
 n: A3
 section: Appendix
-layout: screens
-eyebrow: "APPENDIX · MEASUREMENT CHARTS"
-title: "Charts from the measurement run"
+layout: diagram
+eyebrow: "APPENDIX · MEASUREMENT CHARTS · E1"
+title: "E1: accepted GPS pings per second"
 speaker: whoever is asked
-image:
-  - figures/chart-e1-throughput.png
-  - figures/chart-e2-match-time.png
-  - figures/chart-e3-failover.png
+image: figures/chart-e1-throughput.png
 notes: |
-  Speaker: whoever is asked. These charts are generated from the same results file as the table on slide 22, so they cannot disagree with it. The first shows accepted pings per second in E1. The second shows how long matching took in E2. The third shows the dispatcher failover in E3. More charts, for map latency, CPU and the price surge, are in the report. If asked about a point, open the results file and read the run.
+  Speaker: whoever is asked. This chart is generated from the same results file as the table on slide 24, so it cannot disagree with it. It shows the pings per second that the gateway accepted during E1. The shaded bands are the measured steps, and the gaps between them are the time the fleet needed to come online. The dashed line is the target. More charts, for map latency, CPU and the price surge, are in the report. If asked about a point, open the results file and read the run.
 ---
 n: A4
+section: Appendix
+layout: diagram
+eyebrow: "APPENDIX · MEASUREMENT CHARTS · E2"
+title: "E2: how long matching took"
+speaker: whoever is asked
+image: figures/chart-e2-match-time.png
+notes: |
+  Speaker: whoever is asked. This chart comes from the same results file as the table on slide 24. It shows how long matching took in the lunch-peak run: the time to the first offer and the time to ASSIGNED, as median and 95th percentile. The dashed line is the target for the 95th percentile. If asked about a bar, open the results file and read the run.
+---
+n: A5
+section: Appendix
+layout: diagram
+eyebrow: "APPENDIX · MEASUREMENT CHARTS · E3"
+title: "E3: the dispatcher failover timeline"
+speaker: whoever is asked
+image: figures/chart-e3-failover.png
+notes: |
+  Speaker: whoever is asked. This chart comes from the same results file as the table on slide 24. It shows the dispatcher failover in E3: the orders start, dispatch-1 is killed, dispatch-2 reclaims the work, and the orders settle. The teal bar is the measured reclaim time and the dashed line is the target. If asked about a point, open the results file and read the run.
+---
+n: A6
 section: Appendix
 layout: table
 eyebrow: "APPENDIX · CODE TO DESIGN"
 title: "Where each building block lives in the code"
 speaker: whoever is asked
 table:
+  colw: [4.2, 2.6, 5.33]
   header: ["Building block", "Port", "What it takes care of"]
   rows:
     - ["api-gateway", "3000", "Entry point, token check, CORS, routing"]
@@ -431,7 +461,7 @@ table:
 notes: |
   Speaker: whoever is asked. This maps the design to the code. The gateway is on 3000, location-service on 3007, dispatch-service on 3008 with two instances, realtime-gateway on 3009, and the web app on 8080 locally. Order, inventory and payment services carry the order saga and cash or mock payment. The driver bot simulates drivers for the live map and for load tests. Config such as the city file is read at start-up and validated.
 ---
-n: A5
+n: A7
 section: Appendix
 layout: table
 eyebrow: "APPENDIX · AUTHORIZATION MATRIX"
@@ -451,7 +481,7 @@ table:
 notes: |
   Speaker: whoever is asked. This is flow ten, rendered from real gateway responses. Missing or fake tokens get 401. A valid token with the wrong role or the wrong owner gets 403. Internal APIs are not reachable through the public gateway and return 404. The two controls at the bottom return 200, which shows the checks block only what they should. This is the evidence for QA-07 and risk R8.
 ---
-n: A6
+n: A8
 section: Appendix
 layout: screens
 eyebrow: "APPENDIX · MORE SCREENS"
@@ -474,7 +504,7 @@ captions:
 notes: |
   Speaker: whoever is asked. A backup if the live demo fails. From left to right: the admin live map with bots, the switch from Da Nang to Hue, an offer that moves to the next driver after a decline (shown on driver 2's dashboard), the stuck-order panel with its two admin buttons, the authorization matrix, and the Grafana dashboard. All come from Playwright runs on the real stack, and each flow also has video and a trace in the evidence folder.
 ---
-n: A7
+n: A9
 section: Appendix
 layout: table
 eyebrow: "APPENDIX · TEST SUITES AND KNOWN LIMITS"

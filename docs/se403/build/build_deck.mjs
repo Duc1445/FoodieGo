@@ -57,6 +57,7 @@ export function validateSlide(s) {
       if (t.header.length > LIMITS.tableCols) err(`more than ${LIMITS.tableCols} columns`);
       if (t.rows.length > LIMITS.tableRows) err(`more than ${LIMITS.tableRows} rows`);
       t.rows.forEach((r, i) => { if (r.length !== t.header.length) err(`row ${i + 1} has ${r.length} cells, header has ${t.header.length}`); });
+      if (t.colw !== undefined && (!Array.isArray(t.colw) || t.colw.length !== t.header.length || t.colw.some((w) => !(w > 0)))) err('table colw needs one width (inches) per column');
       break;
     }
     case 'results': if (!/^E\d\.\.E\d$/.test(String(s.results ?? ''))) err('results must look like E1..E5'); break;
@@ -83,18 +84,21 @@ export function checkFigures(slides) {
 
 // ---------- results table ----------
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-const sec = (ms) => `${fmt(ms / 1000, 1)} s`;
+const dur = (ms) => (Math.abs(ms) < 1000 ? `${fmt(ms)} ms` : `${fmt(ms / 1000, 1)} s`); // sub-second values stay in ms
+const count = (n, one) => `${fmt(n)} ${Number(n) === 1 ? one : `${one}s`}`;
+// keep a number, its unit and a comparison sign on one line
+export const nb = (t) => String(t).replace(/(\d) (s|ms|min|km|days?|h)(?![A-Za-z])/g, '$1\u00a0$2').replace(/([≤≥<>]) (?=\d)/g, '$1\u00a0');
 const ROW = {
   E1: ['E1 Position flood (QA-06)', '1,000 pings/s accepted; map p95 ≤ 2 s', (x) => {
     const st = x.steps?.[x.steps.length - 1];
-    return st ? `${fmt(st.drivers)} target (${fmt(st.online)} online): ${fmt(st.acceptedPerS)} pings/s; map p95 ${sec(st.mapLatencyMs.p95)}` : null;
+    return st ? `${fmt(st.drivers)} target (${fmt(st.online)} online): ${fmt(st.acceptedPerS)} pings/s; map p95 ${dur(st.mapLatencyMs.p95)}` : null;
   }],
   E2: ['E2 Lunch peak (QA-01, QA-07)', 'Match p95 ≤ 10 s; errors < 1%', (x) =>
-    `${fmt(x.orders)} orders: match p95 ${sec(x.assignedMs.p95)}; errors ${fmt(x.errorRate * 100, 1)}%`],
+    `${fmt(x.orders)} orders: match p95 ${dur(x.assignedMs.p95)}; errors ${fmt(x.errorRate * 100, 1)}%`],
   E3: ['E3 Dispatcher kill (QA-03, QA-08)', 'No double assignment; reclaim ≤ 10 s; settled ≤ 60 s', (x) =>
-    `${fmt(x.doubleAssignedOrders)} doubles; reclaim ${sec(x.reclaimMs)}; settled ${fmt(x.settledWithinS, 1)} s`],
+    `${count(x.doubleAssignedOrders, 'double')}; reclaim ${dur(x.reclaimMs)}; settled ${fmt(x.settledWithinS, 1)} s`],
   E4: ['E4 Dead zone and Hue (QA-02, QA-04)', 'Replay ≤ 5 s; no code change; 0 leaks', (x) =>
-    `Replay ${sec(x.replayMs)}; ${fmt(x.hue.codeChanges)} code changes; ${fmt(x.hue.crossCityLeaks)} leaks`],
+    `Replay ${dur(x.replayMs)}; ${count(x.hue.codeChanges, 'code change')}; ${count(x.hue.crossCityLeaks, 'leak')}`],
   E5: ['E5 Chat failure (QA-05)', '≥ 99.9% of orders succeed', (x) =>
     `${fmt(x.successRate * 100, 2)}% of ${fmt(x.orders)} orders succeeded`],
 };
@@ -193,8 +197,8 @@ export async function buildDeck({ slides, results, out }) {
   const addCardText = (slide, c, x, y, w, h, headSize, bodySize, tag) => {
     card(slide, `${tag} card`, x, y, w, h);
     slide.addText([
-      { text: c.head, options: { fontSize: headSize, bold: true, color: C.text1, breakLine: true, paraSpaceAfter: 6 } },
-      { text: c.body, options: { fontSize: bodySize, color: C.text2 } },
+      { text: nb(c.head), options: { fontSize: headSize, bold: true, color: C.text1, breakLine: true, paraSpaceAfter: 6 } },
+      { text: nb(c.body), options: { fontSize: bodySize, color: C.text2 } },
     ], { x: x + 0.2, y: y + 0.15, w: w - 0.4, h: h - 0.3, valign: 'top', margin: 0, isTextBox: true, objectName: `${tag} text` });
   };
 
@@ -208,7 +212,7 @@ export async function buildDeck({ slides, results, out }) {
   };
 
   const tableCell = (text, o = {}) => ({
-    text: String(text).replace(/(\d) (s|ms)(?![a-z])/g, '$1 $2'),
+    text: nb(text),
     options: { fontSize: 14, color: C.text1, valign: 'middle', border: { type: 'solid', pt: 0.75, color: CARD_LINE }, margin: [0.04, 0.1, 0.04, 0.1], ...o },
   });
   const addTable = (slide, header, rows, y, h, colW) => {
@@ -228,7 +232,7 @@ export async function buildDeck({ slides, results, out }) {
     slide.addText(s.title, { placeholder: 'title' });
 
     if (dark) {
-      slide.addText(s.subtitle, { x: X0, y: 3.5, w: 8.2, h: 1.3, fontSize: 20, color: C.background2, valign: 'top', margin: 0, isTextBox: true, objectName: 'subtitle' });
+      slide.addText(nb(s.subtitle), { x: X0, y: 3.5, w: 8.2, h: 1.3, fontSize: 20, color: C.background2, valign: 'top', margin: 0, isTextBox: true, objectName: 'subtitle' });
       slide.addText(s.names, { x: X0, y: 5.6, w: 8.6, h: 0.4, fontSize: 16, bold: true, color: C.accent6, margin: 0, isTextBox: true, objectName: 'names' });
     } else if (s.layout === 'cards') {
       const n = s.cards.length;
@@ -248,8 +252,11 @@ export async function buildDeck({ slides, results, out }) {
         s.cards.forEach((c, i) => addCardText(slide, c, X0 + (i % 2) * (w + GAP), top + (i >= 2 ? rh[0] + GAP : 0), w, rh[Math.floor(i / 2)], 22, 18, `card ${i + 1}`));
       }
     } else if (s.layout === 'diagram') {
-      card(slide, 'figure frame', X0, Y0, W, H);
-      fit(slide, s.image, X0 + 0.15, Y0 + 0.15, W - 0.3, H - 0.3, s.title);
+      // the frame hugs the picture; slide figures are drawn at 120 px per inch so they are not scaled down
+      const { w: pw, h: ph } = pngSize(path.join(SE403, s.image));
+      const k = Math.min((W - 0.2) / pw, (H - 0.2) / ph), fw = pw * k, fh = ph * k;
+      card(slide, 'figure frame', X0 + (W - fw) / 2 - 0.1, Y0 + (H - fh) / 2 - 0.1, fw + 0.2, fh + 0.2);
+      fit(slide, s.image, X0 + 0.1, Y0 + 0.1, W - 0.2, H - 0.2, s.title);
     } else if (s.layout === 'twocol') {
       const { w: iw0, h: ih0 } = pngSize(path.join(SE403, s.image));
       if (iw0 / ih0 > 2) { // wide image: full width on top, cards in a row below
@@ -280,12 +287,11 @@ export async function buildDeck({ slides, results, out }) {
         const x = X0 + ((cols - inRow) * (cw + GAP)) / 2 + (i % cols) * (cw + GAP), y = Y0 + Math.floor(i / cols) * (ch + cap + vgap);
         card(slide, `screen ${i + 1} frame`, x, y, cw, ch);
         fit(slide, f, x + 0.1, y + 0.1, cw - 0.2, ch - 0.2, `${s.title}, screen ${i + 1}`);
-        if (s.captions) slide.addText(String(s.captions[i]), { x, y: y + ch + 0.03, w: cw, h: 0.3, fontSize: 14, color: C.text2, margin: 0, align: 'left', valign: 'top', isTextBox: true, objectName: `caption ${i + 1}` });
+        if (s.captions) slide.addText(nb(s.captions[i]), { x, y: y + ch + 0.03, w: cw, h: 0.3, fontSize: 14, color: C.text2, margin: 0, align: 'left', valign: 'top', isTextBox: true, objectName: `caption ${i + 1}` });
       });
     } else if (s.layout === 'table') {
       const k = s.table.header.length;
-      const colW = k === 2 ? [4.6, W - 4.6] : k === 3 ? (s.n === 'A4' ? [4.2, 2.6, W - 6.8] : [3.9, 4.1, W - 8]) : [3.2, 2.9, 2.9, W - 9];
-      if (s.n === 6) colW.splice(0, 3, 1.3, 5.4, W - 6.7);
+      const colW = s.table.colw ?? (k === 2 ? [4.6, W - 4.6] : k === 3 ? [3.9, 4.1, W - 8] : [3.2, 2.9, 2.9, W - 9]);
       addTable(slide, s.table.header, s.table.rows, Y0, H, colW);
     } else if (s.layout === 'results') {
       const rows = resultsRows(results.data, expandIds(s.results));

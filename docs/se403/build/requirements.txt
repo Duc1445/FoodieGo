@@ -1,0 +1,5 @@
+python-docx
+python-pptx
+Pillow
+defusedxml
+lxml

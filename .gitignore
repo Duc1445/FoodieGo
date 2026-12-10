@@ -2,6 +2,7 @@
 node_modules/
 dist/
 build/
+!docs/se403/build/
 *.tsbuildinfo
 coverage/
 .nyc_output/

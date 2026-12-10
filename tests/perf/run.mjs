@@ -43,8 +43,6 @@ mkdirSync(runsDir, { recursive: true });
 const resultsFile = join(dayDir, 'results.json');
 
 const adminTok = await adminToken();
-await assertCleanStart(adminTok);
-await restartGateway();
 
 let current = null;
 const save = (exp, outcome, extra = {}) => {
@@ -59,6 +57,8 @@ for (const id of ids) {
   if (!mod) { console.log(`${id}: not implemented yet`); continue; }
   current = id;
   try {
+    await assertCleanStart(adminTok); // before EACH experiment
+    await restartGateway(); // fresh limiter state and counters for each experiment
     save(id, 'completed', { result: await mod.run({ adminTok, log: console.log }) });
   } catch (err) {
     console.error(`${id} failed:`, err);

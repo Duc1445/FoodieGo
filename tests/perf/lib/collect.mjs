@@ -99,7 +99,9 @@ export function dirtyReasons({ activeOrders, gitStatusLines }) {
 }
 
 export async function assertCleanStart(adminTok) {
-  const activeOrders = await listAdminOrders(adminTok);
+  // Filter server-side (query `status`, apps/order-service/src/routes/admin.routes.js:15-26) so history size cannot hide a live order.
+  const activeOrders = [];
+  for (const status of ['SEARCHING_DRIVER', 'ASSIGNED', 'PICKED_UP']) activeOrders.push(...(await listAdminOrders(adminTok, { status })));
   const gitStatusLines = execFileSync('git', ['status', '--porcelain'], { cwd: REPO_ROOT, encoding: 'utf8' })
     .split('\n').filter(Boolean);
   const reasons = dirtyReasons({ activeOrders, gitStatusLines });

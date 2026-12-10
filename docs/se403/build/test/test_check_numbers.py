@@ -42,6 +42,11 @@ class T(unittest.TestCase):
     def test_target_line_exempt(self):
         self.assertEqual(run_text('body: "target p95 ≤ 2,000 ms"').returncode, 0)
 
+    def test_requirement_phrasing_exempt(self):
+        self.assertEqual(run_text('body: "Matched within 10 s (p95)"').returncode, 0)
+        self.assertEqual(run_text('body: "errors under 1%, map within 2 s (p95)"').returncode, 0)
+        self.assertEqual(run_text('body: "measured p95 10 s"').returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

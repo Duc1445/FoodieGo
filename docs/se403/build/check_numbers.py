@@ -61,6 +61,11 @@ DESIGN_FRACTIONS = {"13/2023": "Decree 13/2023/ND-CP (docs/se403/report/00-kicko
 # (or a large bare count) there must come from results.json / env.json only.
 MEASURED = re.compile(r"\b(p50|p95|p99|median|mean|max|measured)\b", re.I)
 EXEMPT = re.compile(r"target|≤|<=", re.I)  # target lines state goals, not results
+# requirement phrasing right before a number (within ~3 words) marks it a goal
+REQ = re.compile(r"(within|under|at most|at least|below|≤|<=|target)", re.I)
+def is_requirement(line, disp):
+    m = re.search(r"(?<![\d.,])" + re.escape(re.split(r"[ %]", disp)[0]) + r"(?![\d])", line)
+    return bool(m) and bool(REQ.search(" ".join(line[:m.start()].split()[-3:])))
 # -----------------------------------------------------------------------------
 
 NUM = re.compile(r"(?<![\w.#/-])(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*(%|ms\b|s\b))?")
@@ -173,7 +178,7 @@ def main(argv=None):
                     ok = disp in fracs
                 else:
                     unit = "%" if disp.endswith("%") else (disp.split()[1] if " " in disp else None)
-                    if MEASURED.search(line) and not EXEMPT.search(line) and (unit or v >= 1000):
+                    if MEASURED.search(line) and not EXEMPT.search(line) and not is_requirement(line, disp) and (unit or (v >= 1000 and not design_ok(v, unit))):
                         ok = near(v, dec, strict[unit])
                     else:
                         ok = design_ok(v, unit) or near(v, dec, set().union(*strict.values()) | dvals)

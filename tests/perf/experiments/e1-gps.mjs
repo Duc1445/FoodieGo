@@ -94,13 +94,14 @@ export async function run(ctx) {
       await setFleet(per);
       await waitOnline(ctx.adminTok, drivers, 240_000);
       rtts.length = 0; mapMs.length = 0; sent.clear();
+      const startS = Math.round((Date.now() - t0) / 1000);
       const end = Date.now() + durationS * 1000;
       while (Date.now() < end) {
         await sleep(Math.min(10_000, Math.max(0, end - Date.now())));
         timeline.push({ t: Math.round((Date.now() - t0) / 1000), acceptedPerS: Math.round(await rateNow()) });
       }
       steps.push({
-        drivers, durationS,
+        drivers, durationS, startS, endS: Math.round((Date.now() - t0) / 1000),
         acceptedPerS: Math.round(await rateNow()),
         statuses: await statusesOver(durationS),
         pingRttMs: percentiles(rtts),

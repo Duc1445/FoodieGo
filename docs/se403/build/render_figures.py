@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import os
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Tuple
@@ -1000,7 +1001,7 @@ def render_utility_tree() -> None:
 CHART_NAMES = ["chart-e1-throughput", "chart-e1-map-latency", "chart-e1-cpu",
                "chart-e2-match-time", "chart-e2-surge", "chart-e3-failover"]
 CW, CH = 1600, 900
-PL, PR, PT, PB = 150, 1540, 130, 760   # plot box
+PL, PR, PT, PB = 175, 1550, 160, 750   # plot box
 NAVY, TEAL, SLATE, MUTED, ORANGE = "#1E3A5F", "#0D9488", "#334155", "#64748B", "#A64D00"
 GRID = "#E2E8F0"
 SERIES = [NAVY, TEAL, "#7DD3C8"]
@@ -1010,9 +1011,9 @@ _CF: dict = {}
 def _cf(kind: str):
     if not _CF:
         _CF.update(
-            title=_find_font(["segoeuib.ttf", "arialbd.ttf"], 34), sub=_find_font(["segoeui.ttf", "arial.ttf"], 20),
-            axis=_find_font(["segoeuib.ttf", "arialbd.ttf"], 22), tick=_find_font(["segoeui.ttf", "arial.ttf"], 20),
-            val=_find_font(["segoeuib.ttf", "arialbd.ttf"], 18), wm=_find_font(["segoeuib.ttf", "arialbd.ttf"], 150))
+            title=_find_font(["segoeuib.ttf", "arialbd.ttf"], 40), sub=_find_font(["segoeui.ttf", "arial.ttf"], 26),
+            axis=_find_font(["segoeuib.ttf", "arialbd.ttf"], 30), tick=_find_font(["segoeui.ttf", "arial.ttf"], 28),
+            val=_find_font(["segoeuib.ttf", "arialbd.ttf"], 26), wm=_find_font(["segoeuib.ttf", "arialbd.ttf"], 150))
     return _CF[kind]
 
 
@@ -1036,8 +1037,8 @@ def _nice_max(v: float) -> Tuple[float, float]:
 
 def _frame(title, subtitle, ylabel, xlabel, ymax, yfmt=_fmt, horizontal=False):
     img, d = new_canvas(CW, CH)
-    _txt(d, (PL, 30), title, "title", NAVY)
-    _txt(d, (PL, 78), subtitle, "sub", MUTED)
+    _txt(d, (PL, 24), title, "title", NAVY)
+    _txt(d, (PL, 82), subtitle, "sub", MUTED)
     y_of = lambda v: PB - (PB - PT) * v / ymax
     if not horizontal:
         _, step = _nice_max(ymax)
@@ -1048,32 +1049,32 @@ def _frame(title, subtitle, ylabel, xlabel, ymax, yfmt=_fmt, horizontal=False):
             v += step
         d.line([SP((PL, PT)), SP((PL, PB))], fill=MUTED, width=S(1.5))
     if ylabel:
-        lab = Image.new("RGBA", (S(PB - PT), S(34)), (255, 255, 255, 0))
-        ImageDraw.Draw(lab).text((S((PB - PT) / 2), S(17)), ylabel, font=_cf("axis"), fill=SLATE, anchor="mm")
+        lab = Image.new("RGBA", (S(PB - PT), S(40)), (255, 255, 255, 0))
+        ImageDraw.Draw(lab).text((S((PB - PT) / 2), S(20)), ylabel, font=_cf("axis"), fill=SLATE, anchor="mm")
         img.paste(lab.rotate(90, expand=True), (S(28), S(PT)), lab.rotate(90, expand=True))
     if xlabel:
-        _txt(d, ((PL + PR) / 2, PB + 82), xlabel, "axis", SLATE, "ma")
+        _txt(d, ((PL + PR) / 2, PB + 84), xlabel, "axis", SLATE, "ma")
     return img, d, y_of
 
 
-def _target_h(d, y, label, x0=PL, x1=PR, below=False):
-    if below:
-        y += 42
-    draw_dashed_line(d, (x0, y - (42 if below else 0)), (x1, y - (42 if below else 0)), color=ORANGE, width=3, dash=14, gap=9)
+def _target_h(d, y, label, x0=PL, x1=PR, below=False, dy=0, color=ORANGE, fill="#FFF7ED"):
+    draw_dashed_line(d, (x0, y), (x1, y), color=color, width=3, dash=14, gap=9)
     w, _ = text_size(d, label, _cf("val"))
     w /= SCALE
-    d.rounded_rectangle(SBOX((x0 + 8, y - 36, x0 + w + 30, y - 6)), radius=S(6), fill="#FFF7ED")
-    _txt(d, (x0 + 19, y - 21), label, "val", ORANGE, "lm")
+    ly = y + 46 if below else y - 6
+    ly += dy
+    d.rounded_rectangle(SBOX((x0 + 8, ly - 40, x0 + w + 30, ly)), radius=S(6), fill=fill)
+    _txt(d, (x0 + 19, ly - 20), label, "val", color, "lm")
 
 
-def _legend(d, items, x=None, y=100):
+def _legend(d, items, x=None, y=112):
     x = PR if x is None else x
     for name, col in reversed(items):
         w = text_size(d, name, _cf("tick"))[0] / SCALE
         x -= w
         _txt(d, (x, y), name, "tick", SLATE, "lm")
-        d.rectangle(SBOX((x - 30, y - 9, x - 12, y + 9)), fill=col)
-        x -= 52
+        d.rectangle(SBOX((x - 36, y - 11, x - 14, y + 11)), fill=col)
+        x -= 58
 
 
 def _save(img, name, sample):
@@ -1096,40 +1097,49 @@ def _xcat(d, labels, n_groups):
 
 def _grouped(d, y_of, groups, series_vals, gw, fmt):
     k = len(series_vals)
-    bw = min(70, gw * 0.7 / k)
+    bw = min(86, gw * 0.7 / k)
     for g in range(len(groups)):
         x0 = PL + gw * (g + .5) - bw * k / 2
         for s, vals in enumerate(series_vals):
             v = vals[g]
-            if v is None:
-                continue
             bx = x0 + s * bw
+            if v is None:
+                _txt(d, (bx + bw / 2, PB - 6), "n/a", "val", MUTED, "ms")
+                continue
             d.rectangle(SBOX((bx + 3, y_of(v), bx + bw - 3, PB)), fill=SERIES[s])
             _txt(d, (bx + bw / 2, y_of(v) - 6), fmt(v), "val", SLATE, "ms")
 
 
 def chart_throughput(r, sample):
     e1 = r["E1"]; tl = e1["timeline"]; tgt = e1["target"]["acceptedPerS"]
-    ymax, _ = _nice_max(max(max(p["acceptedPerS"] for p in tl), tgt) * 1.15)
-    xmax = max(p["t"] for p in tl) + 10
-    img, d, y_of = _frame("E1: accepted GPS pings per second", "Gateway ping rate while the driver fleet grows in steps",
+    bands, t = [], 0  # (drivers, start, end); startS/endS exclude the fleet ramp-up before each step
+    for st in e1["steps"]:
+        if "startS" in st and "endS" in st:
+            bands.append((st["drivers"], st["startS"], st["endS"]))
+        else:  # ponytail: old results without startS/endS, cumulative durations ignore ramp gaps
+            bands.append((st["drivers"], t, t + st["durationS"])); t += st["durationS"]
+    ymax, _ = _nice_max(max(max((p["acceptedPerS"] for p in tl), default=0), tgt) * 1.35)
+    xmax = max([b[2] for b in bands] + [p["t"] for p in tl]) + 10
+    img, d, y_of = _frame("E1: accepted GPS pings per second", "Gateway ping rate; shaded bands are the measured steps, gaps are fleet ramp-up",
                           "Accepted pings per second", "Time since start of run (s)", ymax)
     x_of = lambda t: PL + (PR - PL) * t / xmax
-    t = 0
-    for s in e1["steps"]:
-        d.line([SP((x_of(t), PT)), SP((x_of(t), PB))], fill=GRID, width=S(1.5))
-        _txt(d, (x_of(t) + 8, PT + 6), f"{s['drivers']:,} drivers", "tick", MUTED)
-        t += s["durationS"]
-    for v in range(0, xmax + 1, 60 if xmax <= 700 else 120):
+    for i, (drv, s0, s1) in enumerate(bands):
+        d.rectangle(SBOX((x_of(s0), PT, x_of(s1), PB - 2)), fill="#F0FDFA")
+        d.line([SP((x_of(s0), PT)), SP((x_of(s0), PB))], fill="#99F6E4", width=S(2))
+        _txt(d, ((x_of(s0) + x_of(s1)) / 2, PT + 8), f"{drv:,} drivers", "tick", SLATE, "ma")
+        pts = [(x_of(p["t"]), y_of(p["acceptedPerS"])) for p in tl if s0 <= p["t"] <= s1]
+        if len(pts) > 1:
+            d.line([SP(q) for q in pts], fill=TEAL, width=S(4), joint="curve")
+    for v in range(0, int(xmax) + 1, 120 if xmax > 500 else 60):
         _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
-    d.line([SP((x_of(p["t"]), y_of(p["acceptedPerS"]))) for p in tl], fill=TEAL, width=S(4), joint="curve")
-    _target_h(d, y_of(tgt), f"Target {tgt:,} pings/s")
+    last = bands[-1]
+    _target_h(d, y_of(tgt), f"Target {tgt:,}/s at {last[0]:,} drivers", x_of(last[1]), x_of(last[2]), dy=-34)
     _save(img, "chart-e1-throughput", sample)
 
 
 def chart_map_latency(r, sample):
     e1 = r["E1"]; steps = e1["steps"]; tgt = e1["target"]["mapP95Ms"]
-    ymax, _ = _nice_max(max(max(s["mapLatencyMs"][k] or 0 for k in ("p50", "p95", "p99")) for s in steps + [{"mapLatencyMs": {"p50": 0, "p95": tgt, "p99": 0}}]) * 1.15)
+    ymax, _ = _nice_max(max([tgt] + [s["mapLatencyMs"][k] or 0 for s in steps for k in ("p50", "p95", "p99")]) * 1.15)
     img, d, y_of = _frame("E1: map latency by fleet size", "Time from a driver ping to the same position arriving at a map viewer",
                           "Latency (ms)", "Online drivers", ymax)
     _legend(d, [("p50", SERIES[0]), ("p95", SERIES[1]), ("p99", SERIES[2])])
@@ -1142,9 +1152,9 @@ def chart_map_latency(r, sample):
 def chart_cpu(r, sample):
     rows = sorted(r["E1"]["cpuByContainer"], key=lambda c: -c["cpuPctAvg"])[:12]
     xmax, step = _nice_max(max(max(c["cpuPctAvg"] for c in rows), 100) * 1.12)
-    img, d, _ = _frame("E1: CPU by container at peak load", "Average CPU over the run, 12 busiest containers (100% = one core)",
+    img, d, _ = _frame("E1: CPU by container, run average", "12 busiest containers; 100% equals one CPU core",
                        None, "Average CPU (% of one core)", xmax, horizontal=True)
-    lw = 330; x0 = PL + lw
+    lw = 290; x0 = PL + lw
     x_of = lambda v: x0 + (PR - x0 - 20) * v / xmax
     v = 0.0
     while v <= xmax + 1e-9:
@@ -1156,19 +1166,19 @@ def chart_cpu(r, sample):
         yc = PT + rh * (i + .5)
         name = c["name"].replace("foodiego-", "")
         _txt(d, (x0 - 14, yc), name, "tick", SLATE, "rm")
-        d.rectangle(SBOX((x0, yc - rh * .3, x_of(c["cpuPctAvg"]), yc + rh * .3)), fill=TEAL if c["cpuPctAvg"] <= 100 else NAVY)
+        d.rectangle(SBOX((x0, yc - rh * .3, x_of(c["cpuPctAvg"]), yc + rh * .3)), fill=TEAL)
         _txt(d, (x_of(c["cpuPctAvg"]) + 10, yc), _fmt(c["cpuPctAvg"]) + "%", "val", SLATE, "lm")
-    draw_dashed_line(d, (x_of(100), PT), (x_of(100), PB), color=ORANGE, width=3, dash=14, gap=9)
-    _txt(d, (x_of(100) + 8, PT - 14), "1 core (100%)", "val", ORANGE, "lm")
+    draw_dashed_line(d, (x_of(100), PT), (x_of(100), PB), color=MUTED, width=3, dash=14, gap=9)
+    _txt(d, (x_of(100) + 10, PT - 16), "Reference: 1 core (100%)", "val", MUTED, "lm")
     _save(img, "chart-e1-cpu", sample)
 
 
 def chart_match_time(r, sample):
     e2 = r["E2"]; tgt = e2["target"]["assignedP95Ms"] / 1000
     pairs = [("firstOfferMs", "Time to first offer"), ("assignedMs", "Time to ASSIGNED")]
-    vals = [[(e2[k][p] or 0) / 1000 for k, _ in pairs] for p in ("p50", "p95")]
-    ymax, _ = _nice_max(max(max(map(max, vals)), tgt) * 1.15)
-    img, d, y_of = _frame("E2: lunch-rush matching time", f"{e2['orders']} rides in {e2['durationS']} s on a 3,000-driver fleet",
+    vals = [[None if e2[k][p] is None else e2[k][p] / 1000 for k, _ in pairs] for p in ("p50", "p95")]
+    ymax, _ = _nice_max(max([tgt] + [v for row in vals for v in row if v is not None]) * 1.15)
+    img, d, y_of = _frame("E2: lunch-rush matching time", f"{e2['orders']} rides in {e2['durationS']} s; {e2['assignedMs']['n']} matched, {e2['unmatched']} unmatched",
                           "Time since order placed (s)", None, ymax)
     _legend(d, [("p50", SERIES[0]), ("p95", SERIES[1])])
     gw = _xcat(d, [n for _, n in pairs], 2)
@@ -1179,18 +1189,19 @@ def chart_match_time(r, sample):
 
 def chart_surge(r, sample):
     e2 = r["E2"]; main, con = e2["surgeTimeline"], e2["constrained"]["surgeTimeline"]
-    ymax, _ = _nice_max(max(p["multiplier"] for p in main + con) * 1.15)
-    xmax = max(p["t"] for p in main + con) + 5
+    ymax, _ = _nice_max(max([1.0] + [p["multiplier"] for p in main + con]) * 1.15)
+    xmax = max([p["t"] for p in main + con] + [1]) + 5
     img, d, y_of = _frame("E2: surge multiplier, normal rush vs. short supply",
                           f"Same city; second run takes {e2['constrained']['offlineFraction']:.0%} of drivers offline first",
-                          "Surge multiplier (x)", "Time since start of lane (s)", ymax, yfmt=lambda v: f"{v:.1f}")
+                          "Surge multiplier (x)", "Time since start of run (s)", ymax, yfmt=lambda v: f"{v:.1f}")
     x_of = lambda t: PL + (PR - PL) * t / xmax
-    _legend(d, [("Normal rush", TEAL), ("Short supply", NAVY)])
+    _legend(d, [("Normal rush" + ("" if main else " (n/a)"), TEAL), ("Short supply" + ("" if con else " (n/a)"), NAVY)])
     for v in range(0, int(xmax) + 1, 60 if xmax > 150 else 30):
         _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
     for ser, col in ((main, TEAL), (con, NAVY)):
-        d.line([SP((x_of(p["t"]), y_of(p["multiplier"]))) for p in ser], fill=col, width=S(4), joint="curve")
-    _target_h(d, y_of(1.0), "Base price 1.0x", below=True)
+        if len(ser) > 1:
+            d.line([SP((x_of(p["t"]), y_of(p["multiplier"]))) for p in ser], fill=col, width=S(4), joint="curve")
+    _target_h(d, y_of(1.0), "Reference: base price 1.0x", below=True, color=MUTED, fill="#F1F5F9")
     _save(img, "chart-e2-surge", sample)
 
 
@@ -1216,13 +1227,13 @@ def chart_failover(r, sample):
         off, sgn = rows[i % len(rows)] if i < 5 else (-120 if i % 2 else 120, 1)
         d.line([SP((x, ay)), SP((x, ay + off))], fill=colors[key], width=S(2.5))
         d.ellipse(SBOX((x - 9, ay - 9, x + 9, ay + 9)), fill=colors[key], outline="#FFFFFF", width=S(2))
-        lab = e["event"].replace("-", " ")
+        lab = re.sub(r"^(orders|kill)-", r"\1 ", e["event"])
         _txt(d, (x, ay + off + (-8 if off < 0 else 8)), lab, "val", colors[key], "ms" if off < 0 else "ma")
         _txt(d, (x, ay + off + (-34 if off < 0 else 34)), f"{e['t'] / 1000:.1f} s", "tick", MUTED, "ms" if off < 0 else "ma")
     # reclaim window: kill -> deadline (dashed target) and the measured reclaim bar
     dx = x_of(kill + tgt)
     draw_dashed_line(d, (dx, PT + 30), (dx, PB - 20), color=ORANGE, width=3, dash=14, gap=9)
-    _txt(d, (dx - 10, PT + 38), f"Target: reclaim within {tgt:,.0f} s of the kill", "val", ORANGE, "rm")
+    _txt(d, (dx + 12, PT + 38), f"Target: reclaim within {tgt:,.0f} s of the kill", "val", ORANGE, "lm")
     if e3.get("reclaimMs") is not None:
         x1, x2 = x_of(kill), x_of(kill + e3["reclaimMs"] / 1000)
         d.rectangle(SBOX((x1, ay - 52, x2, ay - 30)), fill=TEAL)

@@ -1,0 +1,15 @@
+{
+  "experiment": "E4",
+  "outcome": "script-error",
+  "endedAt": "2026-12-10T08:50:47.898Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E4",
+      "at": "2026-12-10T08:42:52.140Z"
+    }
+  ],
+  "error": "Error: snapshot hue: 429 {\"success\":false,\"message\":\"Too many requests, please try again later.\"}\n    at snapshot (file:///d:/Document/Lab1/FoodieGo/tests/e2e/helpers/live.mjs:36:33)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async partC (file:///d:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:125:24)\n    at async Module.run (file:///d:/Document/Lab1/FoodieGo/tests/perf/experiments/e4-deadzone-hue.mjs:158:15)\n    at async file:///d:/Document/Lab1/FoodieGo/tests/perf/run.mjs:65:52"
+}

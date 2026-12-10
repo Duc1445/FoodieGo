@@ -1,7 +1,7 @@
 {
   "meta": {
     "date": "2026-12-10",
-    "commit": "024ce90",
+    "commit": "6569c60",
     "machine": {
       "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
       "threads": 12,
@@ -37,7 +37,7 @@
         "from": "running",
         "to": "restarted",
         "reason": "reset the in-memory per-IP rate limiter before E4",
-        "at": "2026-12-10T08:16:10.116Z"
+        "at": "2026-12-10T08:52:30.474Z"
       },
       {
         "key": "gateway",
@@ -132,6 +132,21 @@
         "file": "2026-12-10T08-27-16-366Z-E4.json",
         "experiment": "E4",
         "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T08-50-47-898Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T08-51-53-853Z-E4.json",
+        "experiment": "E4",
+        "outcome": "script-error"
+      },
+      {
+        "file": "2026-12-10T09-14-38-382Z-E4.json",
+        "experiment": "E4",
+        "outcome": "completed"
       }
     ]
   },
@@ -1518,6 +1533,33 @@
         "event": "all settled"
       }
     ],
+    "met": false
+  },
+  "E4": {
+    "target": {
+      "replayMs": 5000
+    },
+    "deadZoneS": 45,
+    "statusDuringSilence": [
+      "PICKED_UP"
+    ],
+    "replayStatus": 202,
+    "replayMs": 38,
+    "tripOutcome": "DELIVERED",
+    "replayPoints": 15,
+    "fleet": {
+      "botsTarget": 1000,
+      "onlineAtStart": 984,
+      "botsSilenced": 200,
+      "staleIdlePeak": 221,
+      "staleIdleAfter60s": 76
+    },
+    "hue": {
+      "orders": 50,
+      "matched": 50,
+      "crossCityLeaks": 1,
+      "codeChanges": 0
+    },
     "met": false
   }
 }

@@ -1,0 +1,41 @@
+{
+  "experiment": "E4",
+  "outcome": "completed",
+  "endedAt": "2026-12-10T09:14:38.382Z",
+  "configChanges": [
+    {
+      "key": "gateway",
+      "from": "running",
+      "to": "restarted",
+      "reason": "reset the in-memory per-IP rate limiter before E4",
+      "at": "2026-12-10T08:52:30.474Z"
+    }
+  ],
+  "result": {
+    "target": {
+      "replayMs": 5000
+    },
+    "deadZoneS": 45,
+    "statusDuringSilence": [
+      "PICKED_UP"
+    ],
+    "replayStatus": 202,
+    "replayMs": 38,
+    "tripOutcome": "DELIVERED",
+    "replayPoints": 15,
+    "fleet": {
+      "botsTarget": 1000,
+      "onlineAtStart": 984,
+      "botsSilenced": 200,
+      "staleIdlePeak": 221,
+      "staleIdleAfter60s": 76
+    },
+    "hue": {
+      "orders": 50,
+      "matched": 50,
+      "crossCityLeaks": 1,
+      "codeChanges": 0
+    },
+    "met": false
+  }
+}

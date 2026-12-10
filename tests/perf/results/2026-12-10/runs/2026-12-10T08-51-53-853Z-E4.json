@@ -1,0 +1,7 @@
+{
+  "experiment": "E4",
+  "outcome": "script-error",
+  "endedAt": "2026-12-10T08:51:53.853Z",
+  "configChanges": [],
+  "error": "Error: not a clean start:\n- 10 order(s) still in flight: 43d21845-ae82-42c1-b23b-d802c5364f31, 432f0bed-23d1-4a9d-ad9b-c895e6fbf640, 019564ee-fd47-424a-ad51-64e64b3a6101, 8e7bbf8b-1101-417c-a6e5-49aeffa1b256, 761678b4-1af2-4d4f-8e4e-f826fa6ccfd1, ed1e7e53-5c32-4ce8-b617-dc4ee1c93042, 8565217e-5e02-44f4-b4ab-2f60a8560749, 3798cee2-d055-4272-8838-949227d2600e, 0f41ff74-74b2-4a01-b130-4d395fae4fd6, 8d4e2d4a-8e3a-49b7-9930-afc156f66e46\n    at assertCleanStart (file:///d:/Document/Lab1/FoodieGo/tests/perf/lib/collect.mjs:113:29)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///d:/Document/Lab1/FoodieGo/tests/perf/run.mjs:62:5"
+}

@@ -64,6 +64,12 @@ export async function promQuery(expr) {
   return body.data.result.map((r) => ({ metric: r.metric, value: Number(r.value[1]) }));
 }
 
+/** Admin frames: LocationUpdated arrives batched, every other city event (OrderStatusChanged...) as a bare frame (realtime-gateway server.js:92-107). */
+export function routeFrame(msg, handlers, recv) {
+  const items = msg?.type === 'batch' ? msg.items : [msg];
+  for (const item of items ?? []) for (const fn of handlers.get(item?.type) ?? []) fn(item, recv);
+}
+
 /** Admin socket on a city channel, like the Live Map page. on(type, fn(item, recvMs)). */
 export function cityWatch(adminTok, city) {
   const handlers = new Map();
@@ -72,8 +78,7 @@ export function cityWatch(adminTok, city) {
     const recv = Date.now();
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
-    if (msg.type !== 'batch') return;
-    for (const item of msg.items) for (const fn of handlers.get(item.type) ?? []) fn(item, recv);
+    routeFrame(msg, handlers, recv);
   });
   ws.on('error', () => {});
   return {

@@ -15,3 +15,13 @@ test('finished orders and driverless orders are not active', () => {
   assert.equal(maxDriversWithTwoActive(s), 0);
   assert.equal(maxDriversWithTwoActive([]), 0);
 });
+
+import { routeFrame } from '../lib/collect.mjs';
+test('batch items and bare frames both reach their handlers', () => {
+  const got = [];
+  const h = new Map([['LocationUpdated', [(i) => got.push(['loc', i.driverId])]], ['OrderStatusChanged', [(i, r) => got.push(['ord', i.orderId, r])]]]);
+  routeFrame({ type: 'batch', items: [{ type: 'LocationUpdated', driverId: 'd1' }] }, h, 5);
+  routeFrame({ type: 'OrderStatusChanged', orderId: 'o1', to: 'ASSIGNED' }, h, 7);
+  routeFrame({ type: 'SurgeUpdated' }, h, 8);
+  assert.deepEqual(got, [['loc', 'd1'], ['ord', 'o1', 7]]);
+});

@@ -38,6 +38,7 @@ DESIGN = {
     60: "all orders settled within 60 s (global-constraints, E3)",
     800: "800 orders in 5 min (spec l.127)",
     100: "realtime batch 100 ms (slides l.198 / code)",
+    95: "p95 percentile definition (slides.yaml l.93)",
     99.9: "E5 / QA-05 availability 99.9% (global-constraints)",
     1: "error budget < 1% (spec l.127)",
     3: "driver ping interval 3 s (spec l.126)",

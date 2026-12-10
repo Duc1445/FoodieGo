@@ -23,7 +23,7 @@ cards:
   - head: "Nguyễn Văn Chinh"
     body: "Fullstack developer and QA engineer. Business analyst, documentation and design. Goals, use cases, UI and acceptance tests."
 notes: |
-  Speaker: Chinh. Each of us has a lead role and a few supporting ones. Đức leads the team and the architecture, and he wrote most of the backend. Huy leads testing and operations, so he runs the Docker stack and the measurements you will see later. I handle analysis, quality assurance, design and the documents. We reviewed each other's work throughout, and the contribution weights in the report come from that peer review.
+  Speaker: Chinh. Each of us has a lead role and a few supporting ones. Đức leads the team and the architecture, and he leads the backend. Huy leads testing and operations, so he runs the Docker stack and the measurements you will see later. I handle analysis, quality assurance, design and the documents. We reviewed each other's work throughout, and the contribution weights in the report come from that peer review.
 ---
 n: 3
 section: Problem
@@ -53,7 +53,7 @@ cards:
   - head: "Added: live delivery and rides"
     body: "A live map, automatic matching to nearby drivers, surge pricing, trips that survive a dead zone, and Hue as a second city."
   - head: "Now one system"
-    body: "A first prototype proved the ideas on its own. This semester we merged them into FoodieGo itself, so there is one codebase and one stack."
+    body: "The new features live inside FoodieGo itself, so there is one codebase and one stack to start, test and measure."
 notes: |
   Speaker: Chinh. Version 1 already handled checkout, stock and payment. Its report listed ten open risks and left live driver tracking out of scope. We first tried the new ideas in a small separate prototype. That was useful for learning, but it was not the product. So we merged everything into FoodieGo. From here on, the talk is about one system, the one you can start with docker compose. The prototype only appears as history.
 ---
@@ -107,7 +107,7 @@ table:
     - ["Admin watches the live map", "Fast lane for positions; fan-out to browsers per city."]
     - ["Admin resolves a stuck order", "A sweep flags orders that wait too long; two admin actions settle them."]
 notes: |
-  Speaker: Chinh. We picked these five because each one crosses services, touches money, or needs a fast answer. Cash on delivery is the main payment path today. The VNPay gateway is not done, so we do not claim it. Simpler features, such as reviews or categories, do not change the architecture, so they are not on this list. Đức takes over from the next section.
+  Speaker: Chinh. We picked these five because each one crosses services, touches money, or needs a fast answer. Cash on delivery is the main payment path today. The VNPay gateway is not done, so we do not claim it. Simpler features, such as reviews or categories, do not change the architecture, so they are not on this list. Đức takes over from slide 10.
 ---
 n: 8
 section: Drivers
@@ -197,7 +197,7 @@ cards:
   - head: "Live updates to browsers"
     body: "realtime-gateway sends admin maps one batch every 100 ms over WebSocket, one room per city. Browsers reconnect with backoff."
 notes: |
-  Speaker: Đức. Two kinds of data need two kinds of delivery. An order message must never be lost, so it goes through RabbitMQ with a durable queue, an inbox for duplicates, and a dead-letter queue. A position can be replaced by the next one, so it goes through Redis and we keep only the newest. Browsers get both through the realtime gateway, one room per city. The version 1 gaps, where two messages had no receiver, are now connected and tested.
+  Speaker: Đức. Two kinds of data need two kinds of delivery. An order message must never be lost, so it goes through RabbitMQ with a durable queue, an inbox for duplicates, and a dead-letter queue. A position can be replaced by the next one, so it goes through Redis and we keep only the newest. Browsers get both through the realtime gateway, one room per city. The version 1 gaps in the payment and stock messages, risks R3 to R6, are now connected and tested.
 ---
 n: 14
 section: Architecture
@@ -474,4 +474,4 @@ table:
     - ["Limit: new dishes have no stock row", "Orders for them fail; no stock page or API yet"]
     - ["Limit: signed webhook for an unknown payment", "Still answered 200; retry worker has no cap"]
 notes: |
-  Speaker: whoever is asked. The suites here are the ones we run against the Docker stack. The API suite passes one hundred and twenty-five of one hundred and twenty-five, the failure tests eight of eight, and the browser suite thirteen of thirteen. Eleven evidence flows are recorded. We did not get a single full API run after the very last fix, but the affected files were rerun and passed. The limits at the bottom are known and written in the report.
+  Speaker: whoever is asked. The suites here are the ones we run against the Docker stack. The API suite passes one hundred and twenty-five of one hundred and twenty-five, the failure tests eight of eight, and the browser suite thirteen of thirteen. Eleven evidence flows are recorded. The last full API run had two failing tests, which were fixed, and test files 09 to 14 were rerun after the fix and passed. There is no single full run after that last fix. The limits at the bottom are known and written in the report.

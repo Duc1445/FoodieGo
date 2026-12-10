@@ -1018,7 +1018,8 @@ def _cf(kind: str):
 
 
 def _txt(d, xy, s, kind, fill=SLATE, anchor="la"):
-    d.text(SP(xy), s, font=_cf(kind), fill=fill, anchor=anchor)
+    for i, line in enumerate(s.split("\n")):  # "\n" = one more line, 34 px lower
+        d.text(SP((xy[0], xy[1] + 34 * i)), line, font=_cf(kind), fill=fill, anchor=anchor)
 
 
 def _fmt(v: float) -> str:
@@ -1110,30 +1111,36 @@ def _grouped(d, y_of, groups, series_vals, gw, fmt):
             _txt(d, (bx + bw / 2, y_of(v) - 6), fmt(v), "val", SLATE, "ms")
 
 
+def _fleet_label(st, sep="\n", pre="", post=""):
+    """'2,000 target' + sep + '<pre>1,661 online<post>'; the measured count comes from the step."""
+    t = f"{st['drivers']:,} target"
+    return t + (f"{sep}{pre}{st['online']:,} online{post}" if st.get("online") is not None else "")
+
+
 def chart_throughput(r, sample):
     e1 = r["E1"]; tl = e1["timeline"]; tgt = e1["target"]["acceptedPerS"]
-    bands, t = [], 0  # (drivers, start, end); startS/endS exclude the fleet ramp-up before each step
+    bands, t = [], 0  # (step, start, end); startS/endS exclude the fleet ramp-up before each step
     for st in e1["steps"]:
         if "startS" in st and "endS" in st:
-            bands.append((st["drivers"], st["startS"], st["endS"]))
+            bands.append((st, st["startS"], st["endS"]))
         else:  # ponytail: old results without startS/endS, cumulative durations ignore ramp gaps
-            bands.append((st["drivers"], t, t + st["durationS"])); t += st["durationS"]
+            bands.append((st, t, t + st["durationS"])); t += st["durationS"]
     ymax, _ = _nice_max(max(max((p["acceptedPerS"] for p in tl), default=0), tgt) * 1.35)
     xmax = max([b[2] for b in bands] + [p["t"] for p in tl]) + 10
     img, d, y_of = _frame("E1: accepted GPS pings per second", "Gateway ping rate; shaded bands are the measured steps, gaps are fleet ramp-up",
                           "Accepted pings per second", "Time since start of run (s)", ymax)
     x_of = lambda t: PL + (PR - PL) * t / xmax
-    for i, (drv, s0, s1) in enumerate(bands):
+    for i, (st, s0, s1) in enumerate(bands):
         d.rectangle(SBOX((x_of(s0), PT, x_of(s1), PB - 2)), fill="#F0FDFA")
         d.line([SP((x_of(s0), PT)), SP((x_of(s0), PB))], fill="#99F6E4", width=S(2))
-        _txt(d, ((x_of(s0) + x_of(s1)) / 2, PT + 8), f"{drv:,} drivers", "tick", SLATE, "ma")
+        _txt(d, ((x_of(s0) + x_of(s1)) / 2, PT + 8), _fleet_label(st, "\n", "(", ")"), "tick", SLATE, "ma")
         pts = [(x_of(p["t"]), y_of(p["acceptedPerS"])) for p in tl if s0 <= p["t"] <= s1]
         if len(pts) > 1:
             d.line([SP(q) for q in pts], fill=TEAL, width=S(4), joint="curve")
     for v in range(0, int(xmax) + 1, 120 if xmax > 500 else 60):
         _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
     last = bands[-1]
-    _target_h(d, y_of(tgt), f"Target {tgt:,}/s at {last[0]:,} drivers", x_of(last[1]), x_of(last[2]), dy=-34)
+    _target_h(d, y_of(tgt), f"Target {tgt:,}/s at {last[0]['drivers']:,} drivers", x_of(last[1]), x_of(last[2]), dy=-34)
     _save(img, "chart-e1-throughput", sample)
 
 
@@ -1141,9 +1148,9 @@ def chart_map_latency(r, sample):
     e1 = r["E1"]; steps = e1["steps"]; tgt = e1["target"]["mapP95Ms"]
     ymax, _ = _nice_max(max([tgt] + [s["mapLatencyMs"][k] or 0 for s in steps for k in ("p50", "p95", "p99")]) * 1.15)
     img, d, y_of = _frame("E1: map latency by fleet size", "Time from a driver ping to the same position arriving at a map viewer",
-                          "Latency (ms)", "Online drivers", ymax)
+                          "Latency (ms)", "Fleet step (target / measured online)", ymax)
     _legend(d, [("p50", SERIES[0]), ("p95", SERIES[1]), ("p99", SERIES[2])])
-    gw = _xcat(d, [f"{s['drivers']:,}" for s in steps], len(steps))
+    gw = _xcat(d, [_fleet_label(s) for s in steps], len(steps))
     _grouped(d, y_of, steps, [[s["mapLatencyMs"][k] for s in steps] for k in ("p50", "p95", "p99")], gw, _fmt)
     _target_h(d, y_of(tgt), f"Target p95 {tgt:,} ms", PL, PR)
     _save(img, "chart-e1-map-latency", sample)
@@ -1169,7 +1176,7 @@ def chart_cpu(r, sample):
         d.rectangle(SBOX((x0, yc - rh * .3, x_of(c["cpuPctAvg"]), yc + rh * .3)), fill=TEAL)
         _txt(d, (x_of(c["cpuPctAvg"]) + 10, yc), _fmt(c["cpuPctAvg"]) + "%", "val", SLATE, "lm")
     draw_dashed_line(d, (x_of(100), PT), (x_of(100), PB), color=MUTED, width=3, dash=14, gap=9)
-    _txt(d, (x_of(100) + 10, PT - 16), "Reference: 1 core (100%)", "val", MUTED, "lm")
+    _txt(d, (x_of(100) - 10, PT - 16), "Reference: 1 core (100%)", "val", MUTED, "rm")
     _save(img, "chart-e1-cpu", sample)
 
 
@@ -1189,19 +1196,22 @@ def chart_match_time(r, sample):
 
 def chart_surge(r, sample):
     e2 = r["E2"]; main, con = e2["surgeTimeline"], e2["constrained"]["surgeTimeline"]
+    # the two runs log t from different origins: plot each against its own first sample
+    main = [{**p, "t": p["t"] - main[0]["t"]} for p in main]  # (no-op on an empty series)
+    con = [{**p, "t": p["t"] - con[0]["t"]} for p in con]
     ymax, _ = _nice_max(max([1.0] + [p["multiplier"] for p in main + con]) * 1.15)
     xmax = max([p["t"] for p in main + con] + [1]) + 5
     img, d, y_of = _frame("E2: surge multiplier, normal rush vs. short supply",
                           f"Same city; second run takes {e2['constrained']['offlineFraction']:.0%} of drivers offline first",
-                          "Surge multiplier (x)", "Time since start of run (s)", ymax, yfmt=lambda v: f"{v:.1f}")
+                          "Surge multiplier (x)", "Time since first sample of each run (s)", ymax, yfmt=lambda v: f"{v:.1f}")
     x_of = lambda t: PL + (PR - PL) * t / xmax
     _legend(d, [("Normal rush" + ("" if main else " (n/a)"), TEAL), ("Short supply" + ("" if con else " (n/a)"), NAVY)])
     for v in range(0, int(xmax) + 1, 60 if xmax > 150 else 30):
         _txt(d, (x_of(v), PB + 14), str(v), "tick", MUTED, "ma")
-    for ser, col in ((main, TEAL), (con, NAVY)):
-        if len(ser) > 1:
-            d.line([SP((x_of(p["t"]), y_of(p["multiplier"]))) for p in ser], fill=col, width=S(4), joint="curve")
     _target_h(d, y_of(1.0), "Reference: base price 1.0x", below=True, color=MUTED, fill="#F1F5F9")
+    for ser, col, w in ((main, TEAL, 9), (con, NAVY, 4)):  # data over the reference; thinner navy stays visible on the teal where both sit at 1.0x
+        if len(ser) > 1:
+            d.line([SP((x_of(p["t"]), y_of(p["multiplier"]))) for p in ser], fill=col, width=S(w), joint="curve")
     _save(img, "chart-e2-surge", sample)
 
 

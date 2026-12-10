@@ -582,12 +582,12 @@ def render_c4_l2_container() -> None:
     draw_arrow(draw, [(490, 1140), (530, 1140)], head_len=9)
 
     # Edges
-    draw_arrow(draw, [(330, 235), (330, 355)], label="REST", label_pos=(330, 290))
+    draw_arrow(draw, [(330, 235), (330, 305)], label="REST", label_pos=(330, 270))
     draw_arrow(draw, [(390, 235), (390, 285), (1440, 285), (1440, 305)], label="/location, /dispatch", label_pos=(900, 285))
     draw_arrow(draw, [(740, 670), (740, 745), (330, 745), (330, 820)], color=C_BLUE_DATA, bidirectional=True, label="SQL", label_pos=(560, 745))
     draw_arrow(draw, [(865, 670), (865, 820)], color=C_ORANGE_EVENT, dashed=True, label="outbox events", label_pos=(865, 760))
-    draw_arrow(draw, [(1000, 940), (1055, 940), (1055, 430), (1130, 430)], color=C_ORANGE_EVENT, dashed=True, label="OrderStatus\nChanged", label_pos=(1055, 850))
-    draw_arrow(draw, [(1130, 590), (980, 590)], color=C_GREY_SYNC, label="assign\n+ fencing\ntoken", label_pos=(1055, 590))
+    draw_arrow(draw, [(1000, 940), (1055, 940), (1055, 430), (1130, 430)], color=C_ORANGE_EVENT, dashed=True, label="OrderStatus\nChanged\n(dispatch-1\nand -2)", label_pos=(1055, 850))
+    draw_arrow(draw, [(1130, 590), (980, 590)], color=C_GREY_SYNC, label="assign\n+ token\n(both)", label_pos=(1055, 590))
     draw_arrow(draw, [(1230, 640), (1230, 820)], color=C_BLUE_DATA, bidirectional=True, label="GEO, locks,\nqueue", label_pos=(1230, 730))
     draw_arrow(draw, [(1440, 640), (1440, 820)], color=C_BLUE_DATA, bidirectional=True, label="same keys", label_pos=(1440, 730))
     draw_arrow(draw, [(1650, 640), (1650, 820)], color=C_BLUE_DATA, label="GEOADD,\nPUBLISH", label_pos=(1650, 730))
@@ -673,7 +673,7 @@ def render_deployment() -> None:
     W, H = 1800, 1130
     img, draw = new_canvas(W, H)
     draw_header(draw, W, "FoodieGo - Deployment view",
-                "What runs today: one machine, Docker Compose, 24 services (23 long-running + 1 migration job). A production direction is sketched but not built")
+                "What runs today: one machine, Docker Compose, 21 long-running containers (24 compose services incl. migration runner + optional SonarQube pair). Production: design only")
 
     # Left: what runs today
     draw_zone(draw, (40, 115, 1040, 1010), "Today: one Docker host, docker compose up (network foodiego-net)", fill="#F8FAFC", border="#334155", dashed=False)
@@ -704,7 +704,7 @@ def render_deployment() -> None:
     draw_card(draw, (70, 835, 1010, 975), "Observability and quality (same Compose network)",
               ["Prometheus :9090 scrapes /metrics of gateway, core services, location, dispatch-1/2, realtime-gateway",
                "Grafana (host :3100), Loki :3101, Promtail, Tempo :3200 (OTLP :4317/:4318)",
-               "SonarQube :9000 + its Postgres (code quality)"], fill="#F1F5F9", border="#475569", center=False)
+               "SonarQube :9000 + its Postgres: optional, not started in the demo stack"], fill="#F1F5F9", border="#475569", center=False)
 
     draw_arrow(draw, [(540, 255), (540, 290)], head_len=9)
     draw_arrow(draw, [(205, 590), (205, 625)], color=C_BLUE_DATA, bidirectional=True, head_len=9)
@@ -828,7 +828,7 @@ def render_seq_gps_realtime() -> None:
     draw_arrow(draw, [(X["drv"], 290), (X["gw"], 290)], label="1. POST /location/ping {lat, lng}", label_t=0.5)
     draw_arrow(draw, [(X["gw"], 355), (X["loc"], 355)], label="2. proxy with JWT (driverId from token)", label_t=0.5)
     draw_arrow(draw, [(X["loc"], 410), (X["loc"] + 95, 410), (X["loc"] + 95, 470), (X["loc"], 470)], color=C_TEAL_V2,
-               label="3. inside bbox? speed <= 120 km/h?\nolder than stored ping? keep newest only", label_pos=(X["loc"] + 330, 440), label_bg=C_V2_FILL)
+               label="3. inside bbox? speed <= 120 km/h?\nolder than stored ping? keep newest only", label_pos=(X["loc"] + 245, 440), label_bg=C_V2_FILL)
     draw_arrow(draw, [(X["loc"], 540), (X["rds"], 540)], color=C_BLUE_DATA, label="4. GEOADD geo:{city} + HSET driver", label_t=0.5)
     draw_arrow(draw, [(X["loc"], 600), (X["rds"], 600)], color=C_ORANGE_EVENT, dashed=True, label="5. PUBLISH city and order channels", label_t=0.5)
     draw_arrow(draw, [(X["rds"], 660), (X["rt"], 660)], color=C_ORANGE_EVENT, dashed=True, label="6. pub/sub message", label_t=0.5)
@@ -840,7 +840,7 @@ def render_seq_gps_realtime() -> None:
     for cx, _, _ in cols:
         draw_dashed_line(draw, (cx, 840), (cx, 1092), color="#94A3B8", width=2, dash=8, gap=6)
     draw_arrow(draw, [(X["web"], 880), (X["web"] - 85, 880), (X["web"] - 85, 940), (X["web"], 940)], color=C_AMBER,
-               label="8. reconnect after 1, 2, 4, 8, then 15 s", label_pos=(X["web"] - 330, 910), label_bg=C_AMBER_FILL)
+               label="8. reconnect after 1, 2, 4, 8, then 15 s", label_pos=(X["web"] - 220, 910), label_bg=C_AMBER_FILL)
     draw_arrow(draw, [(X["web"], 1000), (X["gw"], 1000)], color=C_GREY_SYNC, label="9. while down: refetch the order over REST every 5 s", label_t=0.5, label_bg=C_AMBER_FILL)
     draw_arrow(draw, [(X["web"], 1058), (X["rt"], 1058)], color=C_GREY_SYNC, label="10. new socket", label_t=0.5, label_bg=C_AMBER_FILL)
 

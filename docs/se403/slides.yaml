@@ -313,6 +313,11 @@ image:
   - figures/screens/01-food-cash-order-06-merchant-merchant-accepted.png
   - figures/screens/01-food-cash-order-08-driver-offer-modal-countdown.png
   - figures/screens/01-food-cash-order-11-live-map-driver-moving.png
+captions:
+  - "Checkout with cash on delivery"
+  - "Merchant accepted, search starts"
+  - "Driver offer, 15 s countdown"
+  - "Customer follows driver on map"
 notes: |
   Speaker: Huy. This is flow one of our eleven recorded flows, on the real Docker stack. The customer checks out with cash on delivery and the order is CREATED. The merchant accepts, and only then does the driver search start. The driver sees an offer with a fifteen second countdown and accepts. The customer follows the driver on the live map. Each step is a screenshot from a Playwright run that also kept video and traces. If the live demo fails, we use these.
 ---
@@ -327,6 +332,11 @@ image:
   - figures/screens/05-surge-peak-03-customer-quote-with-surge-badge.png
   - figures/screens/07-dead-zone-03-during-dead-zone-grey-markers.png
   - figures/screens/08-dispatcher-failover-06-grafana-grafana-dispatcher-health-panel.png
+captions:
+  - "Ride offer, same modal as food"
+  - "Quote with surge badge x2.5"
+  - "Dead zone: silent bots turn grey"
+  - "Grafana: dispatch-1 down, 2 up"
 notes: |
   Speaker: Huy. These four come from other flows. A ride booking shows the same offer modal. In the surge flow the admin raises demand, and the customer's quote shows a surge badge, then the price returns to normal. The dead-zone flow shows grey markers for bots that went silent. The last image is Grafana during the failover flow: we kill dispatch-1, dispatch-2 takes over, and the order is still assigned. The other flows cover Hue, stuck orders, authorization and the dashboard.
 ---
@@ -454,8 +464,15 @@ image:
   - figures/screens/09-stuck-order-resolve-01-stuck-panel-two-orders.png
   - figures/screens/10-authz-01-authz-matrix.png
   - figures/screens/11-grafana-dashboard-02-gofood-live-with-header.png
+captions:
+  - "Admin live map with bots"
+  - "City switched to Hue"
+  - "Offer moved to driver 2"
+  - "Stuck orders, two admin buttons"
+  - "Authorization matrix"
+  - "Grafana GoFood Live"
 notes: |
-  Speaker: whoever is asked. A backup if the live demo fails. From left to right: the admin live map with bots, the switch from Da Nang to Hue, an offer that moves to the next driver after a decline, the stuck-order panel with its two admin buttons, the authorization matrix, and the Grafana dashboard. All come from Playwright runs on the real stack, and each flow also has video and a trace in the evidence folder.
+  Speaker: whoever is asked. A backup if the live demo fails. From left to right: the admin live map with bots, the switch from Da Nang to Hue, an offer that moves to the next driver after a decline (shown on driver 2's dashboard), the stuck-order panel with its two admin buttons, the authorization matrix, and the Grafana dashboard. All come from Playwright runs on the real stack, and each flow also has video and a trace in the evidence folder.
 ---
 n: A7
 section: Appendix

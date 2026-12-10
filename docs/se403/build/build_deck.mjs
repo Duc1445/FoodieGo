@@ -15,9 +15,12 @@ const SAMPLE_RESULTS = path.join(REPO, 'tests', 'perf', 'test', 'fixtures', 'res
 const SKILL_DIR = process.env.PPTX_SKILL_DIR
   || 'C:/Users/TheHuy/AppData/Roaming/Claude/local-agent-mode-sessions/skills-plugin/305a147f-1932-4991-9e10-b6aa67c7a4fa/30b5e22e-1d8d-4641-9373-1e7f5c84d5a2/skills/pptx';
 
+class UserError extends Error {}
+const fail = (m) => { throw new UserError(m); };
+
 // ---------- validation ----------
 export const LAYOUTS = ['title', 'closing', 'cards', 'table', 'diagram', 'twocol', 'screens', 'results'];
-export const LIMITS = { title: 60, cards: 4, cardHead: 60, cardBody: 220, tableRows: 8, tableCols: 4, screens: 6 };
+export const LIMITS = { title: 60, cards: 4, cardHead: 60, cardBody: 220, tableRows: 8, tableCols: 4, screens: 6, caption: 40 };
 
 export function validateSlide(s) {
   const e = [];
@@ -59,8 +62,22 @@ export function validateSlide(s) {
     case 'results': if (!/^E\d\.\.E\d$/.test(String(s.results ?? ''))) err('results must look like E1..E5'); break;
     default:
   }
+  if (s.captions !== undefined) {
+    const n = Array.isArray(s.image) ? s.image.length : 0;
+    if (s.layout !== 'screens' || !Array.isArray(s.captions) || s.captions.length !== n) err('captions must be a list with one entry per image');
+    else s.captions.forEach((c, i) => { if (!c || String(c).length > LIMITS.caption) err(`caption ${i + 1} is empty or over ${LIMITS.caption} chars`); });
+  }
   if (!s.section) err('missing section');
   if (!s.notes || !String(s.notes).trim()) err('missing notes');
+  return e;
+}
+
+// every image a slide names must exist (relative to docs/se403)
+export function checkFigures(slides) {
+  const e = [];
+  for (const s of slides) {
+    for (const f of [].concat(s.image ?? [])) if (!fs.existsSync(path.join(SE403, f))) e.push(`slide ${s.n}: figure not found: ${f}`);
+  }
   return e;
 }
 
@@ -108,15 +125,19 @@ function loadResults(explicit) {
       for (const d of days) cands.push(path.join(dir, d, 'results.json'));
     }
   }
-  for (const p of cands) if (fs.existsSync(p)) return { data: JSON.parse(fs.readFileSync(p, 'utf8')), file: p, sample: false };
-  if (explicit) throw new Error(`results file not found: ${explicit}`);
+  for (const p of cands) {
+    if (!fs.existsSync(p)) continue;
+    try { return { data: JSON.parse(fs.readFileSync(p, 'utf8')), file: p, sample: false }; }
+    catch (e) { fail(`bad results JSON in ${p}: ${e.message}`); }
+  }
+  if (explicit) fail(`results file not found: ${explicit}`);
   return { data: JSON.parse(fs.readFileSync(SAMPLE_RESULTS, 'utf8')), file: SAMPLE_RESULTS, sample: true };
 }
 
 // ---------- images ----------
 function pngSize(file) {
   const b = fs.readFileSync(file);
-  if (b.toString('latin1', 1, 4) !== 'PNG') throw new Error(`not a PNG: ${file}`);
+  if (b.toString('latin1', 1, 4) !== 'PNG') fail(`not a PNG: ${file}`);
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
 
@@ -133,9 +154,13 @@ const THEME = {
 };
 const CARD_FILL = 'FCFCFA';
 const CARD_LINE = 'D3DAE2';
-const X0 = 0.6, W = 12.13, GAP = 0.3, BOTTOM = 6.85;
+const X0 = 0.6, W = 12.13, GAP = 0.3, TOP = 1.7, BOTTOM = 6.85; // BOTTOM leaves room above the slide number
+
+const THEME_JS = path.join(SKILL_DIR, 'scripts', 'apply_theme.js');
+const needSkill = () => { if (!fs.existsSync(THEME_JS)) fail('set PPTX_SKILL_DIR to the pptx skill folder'); };
 
 export async function buildDeck({ slides, results, out }) {
+  needSkill(); // before anything is written
   const pres = new pptxgen();
   pres.layout = 'LAYOUT_WIDE';
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
@@ -190,14 +215,14 @@ export async function buildDeck({ slides, results, out }) {
     const fontSize = rows.length > 6 ? 14 : 16;
     const head = header.map((t) => tableCell(t, { bold: true, color: C.background1, fill: { color: C.text1 }, fontSize }));
     const body = rows.map((r) => r.map((t, ci) => tableCell(t, { fontSize, bold: ci === 0, fill: { color: CARD_FILL } })));
-    slide.addTable([head, ...body], { x: X0, y, w: W, colW, rowH: Math.min(0.85, h / (rows.length + 1)), objectName: 'table' });
+    slide.addTable([head, ...body], { x: X0, y, w: W, colW, rowH: Math.min(0.85, (h - 0.25) / (rows.length + 1)), objectName: 'table' });
   };
 
   let section = null;
   for (const s of slides) {
     if (s.section !== section) { pres.addSection({ title: s.section }); section = s.section; }
     const dark = s.layout === 'title' || s.layout === 'closing';
-    const Y0 = s.title.length <= 44 ? 1.7 : 2.1, H = BOTTOM - Y0; // one-line titles leave more room
+    const Y0 = TOP, H = BOTTOM - Y0;
     const slide = pres.addSlide({ masterName: dark ? 'DARK' : 'CONTENT', sectionTitle: s.section });
     slide.addText(s.eyebrow ?? '', { placeholder: 'eyebrow' });
     slide.addText(s.title, { placeholder: 'title' });
@@ -207,17 +232,34 @@ export async function buildDeck({ slides, results, out }) {
       slide.addText(s.names, { x: X0, y: 5.6, w: 8.6, h: 0.4, fontSize: 16, bold: true, color: C.accent6, margin: 0, isTextBox: true, objectName: 'names' });
     } else if (s.layout === 'cards') {
       const n = s.cards.length;
+      // size cards to their text, then centre the block in the content area
+      const est = (c, w, hp, bp) => {
+        const tw = (w - 0.4) * 72, lines = (t, pt, k) => Math.ceil((t.length * pt * k) / tw);
+        return (0.3 + (lines(c.head, hp, 0.58) * hp * 1.2) / 72 + 0.1 + (lines(c.body, bp, 0.52) * bp * 1.2) / 72) * 1.12;
+      };
       if (n <= 3) {
         const w = (W - GAP * (n - 1)) / n;
-        s.cards.forEach((c, i) => addCardText(slide, c, X0 + i * (w + GAP), Y0, w, H, 24, 20, `card ${i + 1}`));
+        const h = Math.min(H, Math.max(2.4, ...s.cards.map((c) => est(c, w, 24, 20))));
+        s.cards.forEach((c, i) => addCardText(slide, c, X0 + i * (w + GAP), Y0 + (H - h) / 2, w, h, 24, 20, `card ${i + 1}`));
       } else {
-        const w = (W - GAP) / 2, h = (H - GAP) / 2;
-        s.cards.forEach((c, i) => addCardText(slide, c, X0 + (i % 2) * (w + GAP), Y0 + Math.floor(i / 2) * (h + GAP), w, h, 22, 18, `card ${i + 1}`));
+        const w = (W - GAP) / 2;
+        const rh = [0, 1].map((r) => Math.max(2.0, ...s.cards.slice(r * 2, r * 2 + 2).map((c) => est(c, w, 22, 18))));
+        const total = rh[0] + rh[1] + GAP, top = Y0 + Math.max(0, (H - total) / 2);
+        s.cards.forEach((c, i) => addCardText(slide, c, X0 + (i % 2) * (w + GAP), top + (i >= 2 ? rh[0] + GAP : 0), w, rh[Math.floor(i / 2)], 22, 18, `card ${i + 1}`));
       }
     } else if (s.layout === 'diagram') {
       card(slide, 'figure frame', X0, Y0, W, H);
       fit(slide, s.image, X0 + 0.15, Y0 + 0.15, W - 0.3, H - 0.3, s.title);
     } else if (s.layout === 'twocol') {
+      const { w: iw0, h: ih0 } = pngSize(path.join(SE403, s.image));
+      if (iw0 / ih0 > 2) { // wide image: full width on top, cards in a row below
+        const fh = Math.min(W / (iw0 / ih0) + 0.3, H * 0.6), n2 = s.cards.length, cw2 = (W - GAP * (n2 - 1)) / n2;
+        card(slide, 'figure frame', X0, Y0, W, fh);
+        fit(slide, s.image, X0 + 0.15, Y0 + 0.15, W - 0.3, fh - 0.3, s.title);
+        s.cards.forEach((c, i) => addCardText(slide, c, X0 + i * (cw2 + GAP), Y0 + fh + GAP, cw2, H - fh - GAP, 16, 14, `card ${i + 1}`));
+        slide.addNotes(String(s.notes).trim());
+        continue;
+      }
       const lw = 6.9, rw = W - lw - GAP;
       card(slide, 'figure frame', X0, Y0, lw, H);
       fit(slide, s.image, X0 + 0.15, Y0 + 0.15, lw - 0.3, H - 0.3, s.title);
@@ -231,12 +273,14 @@ export async function buildDeck({ slides, results, out }) {
     } else if (s.layout === 'screens') {
       const n = s.image.length;
       const cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
-      const cw = (W - GAP * (cols - 1)) / cols, ch = (H - GAP * (rows - 1)) / rows;
+      const cap = s.captions ? 0.36 : 0, vgap = s.captions ? 0.15 : GAP;
+      const cw = (W - GAP * (cols - 1)) / cols, ch = (H - vgap * (rows - 1)) / rows - cap;
       s.image.forEach((f, i) => {
         const inRow = Math.floor(i / cols) === rows - 1 ? n - (rows - 1) * cols : cols; // centre a short last row
-        const x = X0 + ((cols - inRow) * (cw + GAP)) / 2 + (i % cols) * (cw + GAP), y = Y0 + Math.floor(i / cols) * (ch + GAP);
+        const x = X0 + ((cols - inRow) * (cw + GAP)) / 2 + (i % cols) * (cw + GAP), y = Y0 + Math.floor(i / cols) * (ch + cap + vgap);
         card(slide, `screen ${i + 1} frame`, x, y, cw, ch);
         fit(slide, f, x + 0.1, y + 0.1, cw - 0.2, ch - 0.2, `${s.title}, screen ${i + 1}`);
+        if (s.captions) slide.addText(String(s.captions[i]), { x, y: y + ch + 0.03, w: cw, h: 0.3, fontSize: 14, color: C.text2, margin: 0, align: 'left', valign: 'top', isTextBox: true, objectName: `caption ${i + 1}` });
       });
     } else if (s.layout === 'table') {
       const k = s.table.header.length;
@@ -268,10 +312,10 @@ export async function buildDeck({ slides, results, out }) {
 
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await pres.writeFile({ fileName: out });
-  // apply_theme.js resolves jszip from NODE_PATH; point it at our node_modules
+  // apply_theme.js resolves jszip from NODE_PATH; point it at our node_modules (jszip is in package.json)
   process.env.NODE_PATH = path.join(here, 'node_modules');
   Module._initPaths();
-  const { applyTheme } = createRequire(import.meta.url)(path.join(SKILL_DIR, 'scripts', 'apply_theme.js'));
+  const { applyTheme } = createRequire(import.meta.url)(THEME_JS);
   await applyTheme(out, THEME);
 }
 
@@ -281,8 +325,10 @@ async function main() {
   const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const out = path.resolve(opt('--out') ?? DEFAULT_OUT);
   const slides = yaml.loadAll(fs.readFileSync(path.join(SE403, 'slides.yaml'), 'utf8')).filter(Boolean);
-  const errors = slides.flatMap(validateSlide);
+  let errors = slides.flatMap(validateSlide);
+  if (!errors.length) errors = checkFigures(slides);
   if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+  needSkill();
   const results = loadResults(opt('--results'));
   if (results.sample) console.warn('warning: tests/perf/results/results.json not found; using sample fixture, marked SAMPLE DATA');
   await buildDeck({ slides, results, out });
@@ -290,5 +336,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch((e) => { console.error(e); process.exit(1); });
+  main().catch((e) => {
+    console.error(e instanceof UserError ? e.message : `error: ${String(e?.message ?? e).split('\n')[0]}`);
+    process.exit(1);
+  });
 }

@@ -684,6 +684,7 @@ def add_styled_table(
     # The header never sits alone at a page bottom. A short table stays whole; a longer one never ends on a lone row.
     last = len(tbl.rows) - 1
     short = len(rows) <= (SHORT_TABLE_ROWS_LANDSCAPE if total_w > 9.0 else SHORT_TABLE_ROWS_PORTRAIT)
+    short = short and len(tbl.columns) < 8  # wide tables with tall rows may not fit one page: let them start under their heading
     for k, row in enumerate(tbl.rows):
         if k == 0 or (short and k < last) or (k == last - 1 and last > 1):
             keep_row_with_next(row)

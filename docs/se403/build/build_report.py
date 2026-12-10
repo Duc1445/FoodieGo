@@ -304,13 +304,14 @@ def normalize_prose_symbols(text: str) -> str:
     return text
 
 
-def clean_latex_and_links(text: str) -> str:
-    """Links become `text (url)`; <br> becomes a newline."""
-    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
-    return text.replace("<br/>", "\n").replace("<br>", "\n")
-
-
-INLINE_TOKEN_RE = re.compile(r"(`[^`\n]+`|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)")
+LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+CODE = r"`[^`\n]+`"
+# code spans are opaque; bold/italic may contain them; `*` needs a non-space inside the marker
+INLINE_TOKEN_RE = re.compile(
+    rf"({CODE}"
+    rf"|\*\*(?=\S)(?:{CODE}|[^*`\n]|\*(?!\*))+?(?<=\S)\*\*"
+    rf"|\*(?=[^\s*])(?:{CODE}|[^*`\n])+?(?<=\S)\*(?!\*))"
+)
 
 
 def add_formatted_runs(
@@ -322,60 +323,31 @@ def add_formatted_runs(
     base_italic: bool = False,
     base_font: str = "Segoe UI",
 ) -> None:
-    """Render inline **bold**, *italic*, and `code` cleanly with explicit rFonts."""
-    cleaned = clean_latex_and_links(text)
-    pos = 0
-    for match in INLINE_TOKEN_RE.finditer(cleaned):
-        if match.start() > pos:
-            plain = normalize_prose_symbols(cleaned[pos : match.start()])
-            run = paragraph.add_run(plain)
-            set_run_font(run, base_font, base_size, base_color, base_bold, base_italic)
-        tok = match.group(0)
-        if tok.startswith("`") and tok.endswith("`"):
-            inner = tok[1:-1]
-            # Use clean math typography if backtick contains a pure formula with × or ≈
-            if any(sym in inner for sym in ("×", "≈", "≤", "≥")):
-                run = paragraph.add_run(inner)
-                set_run_font(run, "Cambria Math", max(base_size, 9.5), NAVY_RGB, base_bold, False)
-            else:
-                run = paragraph.add_run(inner)
-                set_run_font(run, "Consolas", max(base_size - 0.6, 7.8), CODE_RGB, base_bold, False)
-        elif tok.startswith("**") and tok.endswith("**"):
-            inner = tok[2:-2]
-            if "`" in inner:
-                add_formatted_runs(
-                    paragraph,
-                    inner,
-                    base_size=base_size,
-                    base_color=base_color,
-                    base_bold=True,
-                    base_italic=base_italic,
-                    base_font=base_font,
-                )
-            else:
-                run = paragraph.add_run(normalize_prose_symbols(inner))
-                set_run_font(run, base_font, base_size, base_color, True, base_italic)
-        elif tok.startswith("*") and tok.endswith("*"):
-            inner = tok[1:-1]
-            if "`" in inner:
-                add_formatted_runs(
-                    paragraph,
-                    inner,
-                    base_size=base_size,
-                    base_color=base_color,
-                    base_bold=base_bold,
-                    base_italic=True,
-                    base_font=base_font,
-                )
-            else:
-                run = paragraph.add_run(normalize_prose_symbols(inner))
-                set_run_font(run, base_font, base_size, base_color, base_bold, True)
-        pos = match.end()
+    """Render inline **bold**, *italic*, `code` and links (as `text (url)`) with explicit rFonts."""
+    text = text.replace("<br/>", "\n").replace("<br>", "\n")
+    kw = dict(base_size=base_size, base_color=base_color, base_font=base_font)
 
-    if pos < len(cleaned):
-        tail = normalize_prose_symbols(cleaned[pos:].replace("**", ""))
-        run = paragraph.add_run(tail)
-        set_run_font(run, base_font, base_size, base_color, base_bold, base_italic)
+    def plain(chunk: str) -> None:
+        if chunk:
+            chunk = normalize_prose_symbols(LINK_RE.sub(r"\1 (\2)", chunk))
+            set_run_font(paragraph.add_run(chunk), base_font, base_size, base_color, base_bold, base_italic)
+
+    pos = 0
+    for m in INLINE_TOKEN_RE.finditer(text):
+        plain(text[pos : m.start()])
+        tok = m.group(0)
+        if tok.startswith("`"):
+            inner = tok[1:-1]
+            if any(sym in inner for sym in ("×", "≈", "≤", "≥")):
+                set_run_font(paragraph.add_run(inner), "Cambria Math", max(base_size, 9.5), NAVY_RGB, base_bold, False)
+            else:
+                set_run_font(paragraph.add_run(inner), "Consolas", max(base_size - 0.6, 7.8), CODE_RGB, base_bold, False)
+        elif tok.startswith("**"):
+            add_formatted_runs(paragraph, tok[2:-2], base_bold=True, base_italic=base_italic, **kw)
+        else:
+            add_formatted_runs(paragraph, tok[1:-1], base_bold=base_bold, base_italic=True, **kw)
+        pos = m.end()
+    plain(text[pos:])
 
 
 def configure_styles(doc: docx.Document) -> None:
@@ -1090,13 +1062,13 @@ def evidence_rows(data: dict) -> list[list[str]]:
     spec = [
         ("E1 GPS streaming (QA-06)", "≥ 1,000 accepted pings/s; map p95 ≤ 2,000 ms",
          f"{num(step.get('acceptedPerS'))}/s, map p95 {num(g(step, 'mapLatencyMs', 'p95'))} ms, up to {num(e['E1'].get('maxSustainedDrivers'))} drivers"),
-        ("E2 Peak matching (QA-01)", "Match p95 ≤ 10 s to ASSIGNED; errors < 1%",
+        ("E2 Peak matching (QA-01, QA-07)", "Match p95 ≤ 10 s to ASSIGNED; errors < 1%",
          f"p95 {num(g(e['E2'], 'assignedMs', 'p95'), '{:,.0f}')} ms, errors {_pct(e['E2']['errorRate']) if isinstance(e['E2'].get('errorRate'), (int, float)) else 'n/a'}"),
         ("E3 Dispatcher failover (QA-03, QA-08)", "No double assignment; reclaim ≤ 10 s; all settled within 60 s",
          f"double-assigned {num(e['E3'].get('doubleAssignedOrders'))}, reclaim {num(e['E3'].get('reclaimMs'))} ms, settled in {num(e['E3'].get('settledWithinS'))} s"),
         ("E4 Offline grace and Hue (QA-02, QA-04)", "No trip cancelled; replay ≤ 5 s; Hue without code change; 0 leaks",
          f"trip {e['E4'].get('tripOutcome', 'n/a')}, replay {num(e['E4'].get('replayMs'))} ms, leaks {num(g(e['E4'], 'hue', 'crossCityLeaks'))}"),
-        ("E5 Order success (QA-01)", "≥ 99.9% of orders succeed",
+        ("E5 Order success (QA-05)", "≥ 99.9% of orders succeed",
          _pct(e["E5"]["successRate"]) if isinstance(e["E5"].get("successRate"), (int, float)) else "n/a"),
     ]
     rows = []

@@ -1,19 +1,23 @@
 <#
 .SYNOPSIS
   Word / PowerPoint helpers (COM).
-  -UpdateToc <docx>                     update all fields (TOC), save, export <docx>.pdf
+  -UpdateToc <docx> [-PdfOut <pdf>]     update all fields (TOC), save, export PDF
+                                        (default: docs/se403/build/out/<docx name>.pdf)
   -ExportSlides <pptx> -OutDir <dir>    export every slide as 1280x720 PNG (opened read-only)
 #>
 param(
   [string]$UpdateToc,
   [string]$ExportSlides,
-  [string]$OutDir
+  [string]$OutDir,
+  [string]$PdfOut
 )
 $ErrorActionPreference = 'Stop'
 
 if ($UpdateToc) {
   $path = (Resolve-Path -LiteralPath $UpdateToc).Path
-  $pdf = [IO.Path]::ChangeExtension($path, '.pdf')
+  if ($PdfOut) { $pdf = [IO.Path]::GetFullPath($PdfOut) }
+  else { $pdf = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ('out\' + [IO.Path]::GetFileNameWithoutExtension($path) + '.pdf'))) }
+  New-Item -ItemType Directory -Force -Path (Split-Path $pdf) | Out-Null
   $word = $null; $doc = $null
   try {
     $word = New-Object -ComObject Word.Application
@@ -29,8 +33,9 @@ if ($UpdateToc) {
     Write-Host "Updated $path ($($doc.ComputeStatistics(2)) pages); PDF: $pdf"
   }
   finally {
-    if ($doc) { $doc.Close(0) }
-    if ($word) { $word.Quit() }
+    try { if ($doc) { $doc.Close(0) } } catch {}
+    try { if ($word) { $word.Quit() } } catch {}
+    foreach ($o in @($doc, $word)) { if ($o) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } }
   }
 }
 
@@ -50,7 +55,8 @@ if ($ExportSlides) {
     Write-Host "Exported $($pres.Slides.Count) slides to $out"
   }
   finally {
-    if ($pres) { $pres.Close() }
-    if ($ppt) { $ppt.Quit() }
+    try { if ($pres) { $pres.Close() } } catch {}
+    try { if ($ppt) { $ppt.Quit() } } catch {}
+    foreach ($o in @($pres, $ppt)) { if ($o) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } }
   }
 }

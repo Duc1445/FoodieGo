@@ -348,7 +348,7 @@ title: "What we measured: targets and results"
 speaker: Huy
 results: E1..E5
 notes: |
-  Speaker: Huy. This table comes straight from the results file of our measurement run, so we did not type any number by hand. Each row is one experiment on the full Docker stack. E1 is the position flood (QA-06), with a goal of at least one thousand accepted pings a second and a map within two seconds. E2 is the lunch peak (QA-01, QA-07). E3 is a dispatcher kill and races (QA-03, QA-08). E4 is the dead zone and the Hue switch (QA-02, QA-04). E5 is chat failing at peak (QA-05). We ran each experiment at most three times and kept every run.
+  Speaker: Huy. This table comes straight from the results file of our measurement run, so we did not type any number by hand. Each row is one experiment on the full Docker stack. E1 is the position flood (QA-06), with a goal of at least one thousand accepted pings a second and a map within two seconds. E2 is the lunch peak (QA-01, QA-07). E3 is a dispatcher kill and races (QA-03, QA-08). E4 is the dead zone and the Hue switch (QA-02, QA-04). E5 is chat failing at peak (QA-05). Four rows say Not met and we left them that way. The laptop could not bring every bot online, so the fleet was smaller than planned: 2,283 online at the top E1 step, and E4 ran with 1,000 bots. Most failed attempts were test-script or environment problems we fixed in the test code; every attempt is kept in the results file.
 ---
 n: 23
 section: Results

@@ -63,9 +63,9 @@ A sensitivity point (S) is a parameter or mechanism where a small change strongl
 
 | ID | Type | Severity | Description and trigger | Linked scenarios | Status in the merged system |
 |---|---|---|---|---|---|
-| RK-01 | Risk | High | A queue of location frames or a slow WebSocket client delays the map beyond 2,000 ms and delays driver offers. | QA-06, QA-01 | Addressed by design (ADR-009, supersedes ADR-002): latest-wins position per driver and separate lanes for movement and transactions. Evidence pending, see Section 5, E1. |
-| RK-02 | Risk | High | A plain Redis lock allows a stalled writer to overwrite a newer assignment, and a dead instance leaves orphaned jobs. | QA-03, QA-08 | Addressed by design (ADR-008, supersedes ADR-005): fencing token checked in order-service (row lock plus token comparison, stale token rejected with 409), 2 s lease, 500 ms sweeper. Evidence pending, see Section 5, E3. |
-| RK-03 | Risk | Medium | A 45 s cellular blackout after pickup cancels the trip or loses pings. | QA-02 | Addressed by design: 120 s grace on PICKED_UP, and the driver app and the bots keep a queue of pings and send them as one batch. Evidence pending, see Section 5, E4. |
+| RK-01 | Risk | High | A queue of location frames or a slow WebSocket client delays the map beyond 2,000 ms and delays driver offers. | QA-06, QA-01 | Addressed by design (ADR-009, supersedes ADR-002): latest-wins position per driver and separate lanes for movement and transactions. Measured in Section 5, E1: Not met. The stack did not accept 1,000 pings per second and did not reach 3,000 online drivers, so the design is not shown to hold at that load. |
+| RK-02 | Risk | High | A plain Redis lock allows a stalled writer to overwrite a newer assignment, and a dead instance leaves orphaned jobs. | QA-03, QA-08 | Addressed by design (ADR-008, supersedes ADR-005): fencing token checked in order-service (row lock plus token comparison, stale token rejected with 409), 2 s lease, 500 ms sweeper. Measured in Section 5, E3: Not met. dispatch-2 reclaimed the work 251 ms after the kill and no order was assigned twice, but the orders settled in 63.9 s against a target of at most 60 s. |
+| RK-03 | Risk | Medium | A 45 s cellular blackout after pickup cancels the trip or loses pings. | QA-02 | Addressed by design: 120 s grace on PICKED_UP, and the driver app and the bots keep a queue of pings and send them as one batch. Measured in Section 5, E4: Not met, because of 1 counted cross-city leak in the Hue part (QA-04). In part A (QA-02) the order stayed PICKED_UP during the 45 s silence, the replay was accepted in 38 ms and the trip was DELIVERED. |
 | RK-04 | Risk | Medium | A malformed or overlapping entry in `config/cities.json` when Hue is switched on. | QA-04 | Open. The code checks that a point lies inside a city boundary, but it does not check for overlapping boundaries or a full schema at start-up. A start-up validator is a follow-up. See Section 5, E4 for the Hue test. |
 | RK-05 | Risk | Medium | One Redis and one PostgreSQL in Docker Compose are a shared blast radius. | QA-01, QA-04 | Accepted for the pilot and documented. The production deployment view specifies Redis Sentinel or Cluster and a PostgreSQL standby. |
 | RK-06 | Risk | Low | The v1 services still share one PostgreSQL schema with cross-service foreign keys (R7). | QA-04, maintainability | Partly addressed: only `chat_review` has its own schema. The rest is design only. New location data (`driver_trail`) is owned by location-service alone. |
@@ -90,10 +90,10 @@ FoodieGo v1 listed ten risks (R1 to R10) in its own architecture document. The t
 
 ## 4.5 Structured peer review record
 
-> Review mode note: Prior to external classroom exchange, the team conducted an internal Devil's-Advocate Architecture Review simulating an external evaluation team per SE 403 Step 11. The live classmate peer-review fields below remain explicitly editable for the M3 classroom session.
+> Review mode note: before any external classroom exchange, the team ran an internal Devil's-Advocate Architecture Review that simulated an outside evaluation team (SE 403 Step 11). The questions and actions below are that internal review.
 
 - Internal Devil's-Advocate Review Date: 2026-12-02 (Team cross-examination: Đức, Chinh, Huy)
-- External Peer Review Group: [Classmate Group Name / Date — To Be Filled in M3 Live Peer Session]
+- External peer review group: not recorded in this report; the internal review above is the record.
 
 | # | Peer / Devil's-Advocate Review Question | Target ASR / Component | Team Finding & Architectural Action Taken |
 |---|---|---|---|

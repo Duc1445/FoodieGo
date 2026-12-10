@@ -71,6 +71,10 @@ WIDE_LR = 0.45
 WIDE_TB = 0.55
 WIDE_CONTENT_W = round(WIDE_W - 2 * WIDE_LR, 2)  # 13.10"
 
+# Body rows up to which a table is kept on one page: landscape pages hold a table with room to spare, portrait pages less.
+SHORT_TABLE_ROWS_LANDSCAPE = 9
+SHORT_TABLE_ROWS_PORTRAIT = 5
+
 
 def set_run_font(
     run,
@@ -221,6 +225,13 @@ def set_row_header(row) -> None:
     tr_pr.append(OxmlElement("w:tblHeader"))
 
 
+def keep_row_with_next(row) -> None:
+    """Word keeps a table row on the page of the next row when every paragraph in it is keep-with-next."""
+    for cell in row.cells:
+        for p in cell.paragraphs:
+            p.paragraph_format.keep_with_next = True
+
+
 def add_paragraph_bottom_border(paragraph, color: str = NAVY_HEX, sz: int = 8) -> None:
     p_pr = paragraph._p.get_or_add_pPr()
     p_bdr = parse_xml(
@@ -279,6 +290,12 @@ def switch_page_mode(doc: docx.Document, mode: str) -> float:
     if abs(cur_w - target[0]) < 0.05:
         return get_current_content_width(doc)
 
+    # A trailing page-break paragraph plus a next-page section break would leave a blank page.
+    body = doc.element.body
+    last = body[-2] if body[-1].tag == qn("w:sectPr") else body[-1]
+    if last.tag == qn("w:p") and any(br.get(qn("w:type")) == "page" for br in last.iter(qn("w:br"))) and not "".join(last.itertext()).strip():
+        body.remove(last)
+
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
     sec.orientation = target[4]
     sec.page_width = Inches(target[0])
@@ -322,10 +339,14 @@ def add_formatted_runs(
     base_bold: bool = False,
     base_italic: bool = False,
     base_font: str = "Segoe UI",
+    code_color: RGBColor | None = None,
 ) -> None:
-    """Render inline **bold**, *italic*, `code` and links (as `text (url)`) with explicit rFonts."""
+    """Render inline **bold**, *italic*, `code` and links (as `text (url)`) with explicit rFonts.
+
+    code_color overrides the colour of `code` runs (table header cells are dark, so code must be light there).
+    """
     text = text.replace("<br/>", "\n").replace("<br>", "\n")
-    kw = dict(base_size=base_size, base_color=base_color, base_font=base_font)
+    kw = dict(base_size=base_size, base_color=base_color, base_font=base_font, code_color=code_color)
 
     def plain(chunk: str) -> None:
         if chunk:
@@ -339,9 +360,9 @@ def add_formatted_runs(
         if tok.startswith("`"):
             inner = tok[1:-1]
             if any(sym in inner for sym in ("×", "≈", "≤", "≥")):
-                set_run_font(paragraph.add_run(inner), "Cambria Math", max(base_size, 9.5), NAVY_RGB, base_bold, False)
+                set_run_font(paragraph.add_run(inner), "Cambria Math", max(base_size, 9.5), code_color or NAVY_RGB, base_bold, False)
             else:
-                set_run_font(paragraph.add_run(inner), "Consolas", max(base_size - 0.6, 7.8), CODE_RGB, base_bold, False)
+                set_run_font(paragraph.add_run(inner), "Consolas", max(base_size - 0.6, 7.8), code_color or CODE_RGB, base_bold, False)
         elif tok.startswith("**"):
             add_formatted_runs(paragraph, tok[2:-2], base_bold=True, base_italic=base_italic, **kw)
         else:
@@ -505,7 +526,7 @@ def compute_smart_col_widths(headers: list[str], rows: list[list[str]], total_w:
     # Explicit tuned layouts for known dense SE 403 tables
     if ncols == 9 and "stimulus" in h_lower and "response measure" in h_lower:
         # QA Scenarios 9-col table on 13.10" wide digital landscape
-        weights = [0.68, 1.15, 1.15, 1.80, 1.30, 1.30, 2.00, 1.92, 1.80]
+        weights = [0.62, 1.10, 1.05, 1.75, 1.25, 1.20, 2.35, 1.90, 1.75]
         s = sum(weights)
         return [round(total_w * (w / s), 3) for w in weights]
 
@@ -618,6 +639,7 @@ def add_styled_table(
         col_widths_in = [round(total_w * (w / s), 3) for w in col_widths_in]
         col_widths_in[-1] = round(total_w - sum(col_widths_in[:-1]), 3)
 
+    pad_h, pad_b = (55, 40) if ncols >= 7 else (80, 65)  # dense tables get tighter rows so they fit a page
     tbl = doc.add_table(rows=1 + len(rows), cols=ncols)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
@@ -632,12 +654,12 @@ def add_styled_table(
         set_cell_width_twips(cell, col_widths_in[c_idx])
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         set_cell_shading(cell, NAVY_HEX)
-        set_cell_margins(cell, top=80, bottom=80, left=85, right=85)
+        set_cell_margins(cell, top=pad_h, bottom=pad_h, left=85, right=85)
         p = cell.paragraphs[0]
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.line_spacing = 1.08
-        add_formatted_runs(p, h_text.strip(), base_size=font_size, base_color=WHITE_RGB, base_bold=True)
+        add_formatted_runs(p, h_text.strip(), base_size=font_size, base_color=WHITE_RGB, base_bold=True, code_color=WHITE_RGB)
 
     for r_idx, row_vals in enumerate(rows):
         row = tbl.rows[r_idx + 1]
@@ -649,7 +671,7 @@ def add_styled_table(
             set_cell_width_twips(cell, col_widths_in[c_idx])
             cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
             set_cell_shading(cell, bg)
-            set_cell_margins(cell, top=65, bottom=65, left=85, right=85)
+            set_cell_margins(cell, top=pad_b, bottom=pad_b, left=85, right=85)
 
             parts = [part.strip() for part in re.split(r"<br\s*/?>", raw_val) if part.strip()] or [""]
             for p_idx, part in enumerate(parts):
@@ -658,6 +680,13 @@ def add_styled_table(
                 p.paragraph_format.space_after = Pt(1.5 if p_idx < len(parts) - 1 else 0)
                 p.paragraph_format.line_spacing = 1.12
                 add_formatted_runs(p, part, base_size=font_size, base_color=SLATE_RGB)
+
+    # The header never sits alone at a page bottom. A short table stays whole; a longer one never ends on a lone row.
+    last = len(tbl.rows) - 1
+    short = len(rows) <= (SHORT_TABLE_ROWS_LANDSCAPE if total_w > 9.0 else SHORT_TABLE_ROWS_PORTRAIT)
+    for k, row in enumerate(tbl.rows):
+        if k == 0 or (short and k < last) or (k == last - 1 and last > 1):
+            keep_row_with_next(row)
 
     sp = doc.add_paragraph()
     sp.paragraph_format.space_before = Pt(0)
@@ -744,6 +773,26 @@ def peek_upcoming_wide_table(lines: list[str], start_idx: int) -> str | None:
             j += 1
     return None
 
+def trailing_note(lines: list[str], start: int) -> tuple[str, int] | None:
+    """A single short plain paragraph that follows a table and is itself followed by a heading (or the end)."""
+    n = len(lines)
+    j = start
+    while j < n and not lines[j].strip():
+        j += 1
+    if j >= n or re.match(r"^(#|>|```|<!--|\||!\[|---|\s*([-*]|\d+\.)\s)", lines[j]):
+        return None
+    k = j
+    while k < n and lines[k].strip():
+        k += 1
+    nxt = k
+    while nxt < n and not lines[nxt].strip():
+        nxt += 1
+    text = " ".join(s.strip() for s in lines[j:k])
+    if len(text) > 400 or (nxt < n and not lines[nxt].lstrip().startswith("#")):
+        return None
+    return text, k
+
+
 # ---------------------------------------------------------------------------
 # Markdown rendering
 # ---------------------------------------------------------------------------
@@ -789,6 +838,12 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
     i, n = 0, len(lines)
     skipped = not skip_first_h1
     in_auto_wide = False
+    heads: list[tuple[str, int]] = []  # headings wait until body text follows, so a section break can go before them
+
+    def flush_heads() -> None:
+        for text_h, lvl_h in heads:
+            add_heading(doc, text_h, level=lvl_h)
+        heads.clear()
 
     while i < n:
         line = lines[i]
@@ -797,6 +852,9 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
         if not stripped or re.match(r"^---+$", stripped):
             i += 1
             continue
+
+        if not stripped.startswith("#"):
+            flush_heads()
 
         if stripped == PAGEBREAK:
             doc.add_page_break()
@@ -861,6 +919,10 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
                     and table_page_mode(len(split_md_table_row(lines[j]))) == mode
                 )
                 if not same_next:
+                    note = trailing_note(lines, i)
+                    if note:  # a short closing note stays with its table instead of owning a portrait page
+                        add_plain_para(doc, note[0])
+                        i = note[1]
                     switch_page_mode(doc, "portrait")
                     in_auto_wide = False
             continue
@@ -873,7 +935,8 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
                 if upcoming is not None:
                     switch_page_mode(doc, upcoming)
                     in_auto_wide = True
-            add_heading(doc, hm.group(2).strip(), level=lvl)
+            flush_heads()
+            heads.append((hm.group(2).strip(), lvl))
             i += 1
             continue
 
@@ -919,6 +982,7 @@ def render_markdown(doc, md_text: str, ctx: Ctx, md_dir: Path, heading_offset: i
         add_plain_para(doc, " ".join(para))
         i += 1
 
+    flush_heads()
     if in_auto_wide:
         switch_page_mode(doc, "portrait")
 

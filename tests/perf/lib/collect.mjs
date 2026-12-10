@@ -118,3 +118,15 @@ export async function restartGateway() {
   }
   throw new Error('gateway did not become healthy within 60 s');
 }
+
+const GW_REASON = 'reset the in-memory per-IP rate limiter before ';
+export const gatewayRestartChange = (id, at = new Date().toISOString()) =>
+  ({ key: 'gateway', from: 'running', to: 'restarted', reason: GW_REASON + id, at });
+
+/** Hand-added entries stay; automatic gateway-restart entries are rebuilt from the runs, newest per experiment. */
+export function mergeConfigChanges(prev, runs) {
+  const hand = (prev ?? []).filter((c) => !(c.key === 'gateway' && String(c.reason).startsWith(GW_REASON)));
+  const byReason = new Map();
+  for (const r of runs) for (const c of r.configChanges ?? []) byReason.set(c.reason, c);
+  return [...hand, ...byReason.values()];
+}

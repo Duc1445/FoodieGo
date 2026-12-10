@@ -35,6 +35,7 @@ if (dry) {
 const sh = (cmd, a) => { try { return execFileSync(cmd, a, { cwd: repo, encoding: 'utf8' }).trim(); } catch { return 'unknown'; } };
 const { adminToken } = await import('../e2e/helpers/live.mjs');
 const { assertCleanStart, restartGateway } = await import('./lib/collect.mjs');
+const { gatewayRestartChange, mergeConfigChanges } = await import('./lib/collect.mjs');
 
 const date = new Date().toISOString().slice(0, 10);
 const dayDir = join(here, 'results', date);
@@ -56,13 +57,15 @@ for (const id of ids) {
   const mod = await load(id);
   if (!mod) { console.log(`${id}: not implemented yet`); continue; }
   current = id;
+  const configChanges = [];
   try {
     await assertCleanStart(adminTok); // before EACH experiment
     await restartGateway(); // fresh limiter state and counters for each experiment
-    save(id, 'completed', { result: await mod.run({ adminTok, log: console.log }) });
+    configChanges.push(gatewayRestartChange(id));
+    save(id, 'completed', { configChanges, result: await mod.run({ adminTok, log: console.log }) });
   } catch (err) {
     console.error(`${id} failed:`, err);
-    save(id, 'script-error', { error: String(err?.stack || err) });
+    save(id, 'script-error', { configChanges, error: String(err?.stack || err) });
   }
   current = null;
 }
@@ -79,7 +82,7 @@ const out = {
       cpu: os.cpus()[0]?.model, threads: os.cpus().length, ramGb: Math.round(os.totalmem() / 2 ** 30),
       os: `${os.type()} ${os.release()}`, dockerVersion: sh('docker', ['--version']), node: process.version,
     },
-    configChanges: prev.configChanges ?? [], // edit by hand: {key, from, to, reason}
+    configChanges: mergeConfigChanges(prev.configChanges, runs), // hand-added entries {key, from, to, reason} are kept
     runs: runs.map(({ file, experiment, outcome }) => ({ file, experiment, outcome })),
   },
 };

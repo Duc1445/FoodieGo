@@ -195,7 +195,7 @@ cards:
   - head: "Movement lane: Redis"
     body: "Driver positions, offers and surge. For positions only the newest one counts, so old ones are dropped."
   - head: "Live updates to browsers"
-    body: "realtime-gateway pushes map and order changes over WebSocket, one room per city."
+    body: "realtime-gateway sends admin maps one batch every 100 ms over WebSocket, one room per city. Browsers reconnect with backoff."
 notes: |
   Speaker: Đức. Two kinds of data need two kinds of delivery. An order message must never be lost, so it goes through RabbitMQ with a durable queue, an inbox for duplicates, and a dead-letter queue. A position can be replaced by the next one, so it goes through Redis and we keep only the newest. Browsers get both through the realtime gateway, one room per city. The version 1 gaps, where two messages had no receiver, are now connected and tested.
 ---
@@ -231,7 +231,7 @@ cards:
   - head: "Signal returns"
     body: "The phone sends the positions it stored while offline as one batch, and the server accepts it."
 notes: |
-  Speaker: Đức. A driver who loses signal for forty-five seconds must not lose the trip. The server gives a picked-up order a grace period of one hundred and twenty seconds. When the phone comes back, it sends the stored points as one batch, and the server replays them in order. In our end-to-end test, the driver stays silent for forty-five seconds and then posts fifteen points. The order stays PICKED_UP and the batch is accepted. The replay time is one of the E4 measurements.
+  Speaker: Đức. A driver who loses signal for forty-five seconds must not lose the trip. The server gives a picked-up order a grace period of one hundred and twenty seconds. When the phone comes back, it sends the points it stored on the device as one batch, and the server accepts them. The server does not replay missed messages; the latest position per driver simply wins. In our end-to-end test, the driver stays silent for forty-five seconds and then posts fifteen points. The order stays PICKED_UP and the batch is accepted. The replay time is one of the E4 measurements.
 ---
 n: 16
 section: Architecture
@@ -338,7 +338,7 @@ title: "What we measured: targets and results"
 speaker: Huy
 results: E1..E5
 notes: |
-  Speaker: Huy. This table comes straight from the results file of our measurement run, so we did not type any number by hand. Each row is one experiment on the full Docker stack. E1 is the position flood, with a goal of at least one thousand accepted pings a second and a map within two seconds. E2 is the lunch peak. E3 is a dispatcher kill and races. E4 is the dead zone and the Hue switch. E5 is chat failing at peak. We ran each experiment at most three times and kept every run.
+  Speaker: Huy. This table comes straight from the results file of our measurement run, so we did not type any number by hand. Each row is one experiment on the full Docker stack. E1 is the position flood (QA-06), with a goal of at least one thousand accepted pings a second and a map within two seconds. E2 is the lunch peak (QA-01, QA-07). E3 is a dispatcher kill and races (QA-03, QA-08). E4 is the dead zone and the Hue switch (QA-02, QA-04). E5 is chat failing at peak (QA-05). We ran each experiment at most three times and kept every run.
 ---
 n: 23
 section: Results

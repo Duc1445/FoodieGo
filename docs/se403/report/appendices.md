@@ -13,7 +13,7 @@
 - What FoodieGo does.
   1. Lane isolation. Orders and offers travel on RabbitMQ and on their own Redis channels. High-rate location data is a separate lane.
   2. Latest-wins. Only the newest position per driver is kept. The admin map receives frames in batches, at most 10 times per second.
-  3. Reconnect. The WebSocket client reconnects with growing delays and a limit. If the socket stays down, the customer order page asks the server every 5 seconds. The server pings each socket every 15 seconds.
+  3. Reconnect. The WebSocket client reconnects with growing delays and then fetches the current state again. The server does not replay missed messages. If the socket stays down, the customer order page asks the server every 5 seconds. The server pings each socket every 15 seconds.
 - Acceptable and unacceptable loss. Dropping an intermediate GPS point is acceptable, because the marker simply jumps to the newest point. Losing an order status change, an offer or a saga event is not acceptable.
 - Evidence. The target is a map latency of at most 2,000 ms at the 95th percentile. See Section 5, E1 for the measurement.
 
